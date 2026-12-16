@@ -100,6 +100,28 @@ Los datos se pueden cambiar con variables de entorno o en `config/settings.py`. 
 6. El sitio debe ser accesible públicamente por **HTTPS** para que Mercado Pago pueda volver al pedido y enviar el webhook. Con `PUBLIC_BASE_URL` configurado, las URLs de retorno y webhook usan ese dominio.
 7. Sin `MERCADO_PAGO_ACCESS_TOKEN`, el sitio usa un simulador local (modo demo) que no realiza cargos reales.
 
+#### Probar una compra de verdad en Chile (credenciales de prueba)
+
+Para que Mercado Pago acepte el pago de prueba, **todo debe ser de prueba**: la preferencia, la cuenta compradora y la tarjeta.
+
+1. Usa el **Access Token de prueba** de tu aplicación (`APP_USR-...` que aparece en *Credenciales de prueba*).
+2. Crea o abre una **cuenta de prueba de comprador** en Mercado Pago Developers → *Cuentas de prueba* (no uses la cuenta vendedora de prueba ni tu cuenta real).
+3. Abre una ventana de **incógnito**, inicia sesión primero en Mercado Pago Developers con esa cuenta compradora (si pide código, usa el código de 6 dígitos que aparece en *Cuentas de prueba*), y después entra a la tienda y paga el pedido.
+4. En el checkout usa una **tarjeta de prueba de Chile**:
+
+   | Tarjeta | Número | CVV | Vencimiento |
+   | --- | --- | --- | --- |
+   | Mastercard crédito | `5416 7526 0258 2580` | `123` | `11/30` |
+   | Visa crédito | `4998 4704 7065 8262` | `123` | `11/30` |
+   | American Express | `3757 781744 61804` | `1234` | `11/30` |
+   | Mastercard débito | `5597 7917 5464 0466` | `123` | `11/30` |
+
+5. Para un pago **aprobado**, el titular debe ser `APRO` y el documento `123456789` (sin puntos ni RUT). Para un pago **rechazado**, usa titular `OTHE` y documento `123456789`; para uno **pendiente**, usa `CONT`.
+
+Si mezclas una preferencia de prueba con una cuenta real (o tarjeta real), Mercado Pago muestra el error *“Una de las partes con la que intentas hacer el pago es de prueba”*. Ese error no es de la aplicación: revisa que los tres elementos sean de prueba.
+
+Para cobrar de verdad, cambia a las credenciales de **producción** (`APP_USR-...`), configura `MERCADO_PAGO_ENV=production` y `MERCADO_PAGO_WEBHOOK_SECRET`, y no uses tarjetas de prueba.
+
 ### Alertas en el celular del repartidor
 
 El repartidor debe abrir `/cocina/reparto/` en su celular, iniciar sesión con su usuario staff y pulsar **Activar alertas**. El navegador pedirá permiso para notificaciones; además del aviso en pantalla, el panel vibra y suena cuando entra un pedido nuevo o cuando un pedido pasa a **Listo**. Para que suene en segundo plano, deja la pestaña abierta o agrega el sitio a la pantalla de inicio.
