@@ -106,7 +106,7 @@ Para que Mercado Pago acepte el pago de prueba, **todo debe ser de prueba**: la 
 
 1. Usa el **Access Token de prueba** de tu aplicación (`APP_USR-...` que aparece en *Credenciales de prueba*).
 2. Crea o abre una **cuenta de prueba de comprador** en Mercado Pago Developers → *Cuentas de prueba* (no uses la cuenta vendedora de prueba ni tu cuenta real).
-3. Abre una ventana de **incógnito**, inicia sesión primero en Mercado Pago Developers con esa cuenta compradora (si pide código, usa el código de 6 dígitos que aparece en *Cuentas de prueba*), y después entra a la tienda y paga el pedido.
+3. Abre una ventana de **incógnito** nueva y **no inicies sesión con tu cuenta real** de Mercado Pago. Lo más simple es ir directo a la tienda, y en el checkout elegir **“Sin cuenta de Mercado Pago” → “Tarjeta”** y pagar con la tarjeta de prueba. También puedes iniciar sesión antes con la **cuenta de comprador de prueba** (si pide código, usa el de 6 dígitos de *Cuentas de prueba*).
 4. En el checkout usa una **tarjeta de prueba de Chile**:
 
    | Tarjeta | Número | CVV | Vencimiento |
@@ -119,6 +119,8 @@ Para que Mercado Pago acepte el pago de prueba, **todo debe ser de prueba**: la 
 5. Para un pago **aprobado**, el titular debe ser `APRO` y el documento `123456789` (sin puntos ni RUT). Para un pago **rechazado**, usa titular `OTHE` y documento `123456789`; para uno **pendiente**, usa `CONT`.
 
 Si mezclas una preferencia de prueba con una cuenta real (o tarjeta real), Mercado Pago muestra el error *“Una de las partes con la que intentas hacer el pago es de prueba”*. Ese error no es de la aplicación: revisa que los tres elementos sean de prueba.
+
+Si al llegar desde la tienda aparece directo la página **fatal** de Mercado Pago, lo más probable es que esa ventana tenga una sesión abierta de una cuenta real (o de la cuenta vendedora). Cierra todas las pestañas de Mercado Pago, abre un incógnito nuevo, entra directo a la tienda sin iniciar sesión y paga como invitado con la tarjeta de prueba.
 
 Cuando el pago de prueba quede **aprobado**, el panel de cocina (`/cocina/`) muestra el estado del pago junto al ID de pago (`payment_reference`). Ese ID numérico es el que puedes pegar en **Probar la integración** de Mercado Pago Developers cuando te pide un “Order ID de prueba” (no uses el ID de la preferencia). El ID también queda disponible en Mercado Pago → **Pagos de prueba**.
 
