@@ -209,7 +209,7 @@ COURIER_WHATSAPP = "".join(
 # --- Mercado Pago (Checkout Pro) ---------------------------------------------
 # Sin credenciales, la tienda usa un simulador local de Mercado Pago para que
 # se pueda probar todo el flujo. Con Access Token, redirige al Checkout Pro real
-# (sandbox según MERCADO_PAGO_ENV o producción).
+# usando siempre init_point (Mercado Pago decide sandbox/prueba según el token).
 MERCADO_PAGO_ENV = os.environ.get("MERCADO_PAGO_ENV", "sandbox").strip().lower()
 MERCADO_PAGO_ACCESS_TOKEN = os.environ.get("MERCADO_PAGO_ACCESS_TOKEN", "").strip()
 MERCADO_PAGO_PUBLIC_KEY = os.environ.get("MERCADO_PAGO_PUBLIC_KEY", "").strip()

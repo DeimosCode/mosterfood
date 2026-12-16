@@ -122,13 +122,14 @@ def create_preference(order, return_url: str, notification_url: str) -> dict:
 
 
 def preference_url(preference: dict) -> str:
-    """URL de pago de la preferencia según el ambiente configurado."""
-    production = settings.MERCADO_PAGO_ENV == "production"
-    candidates = (
-        ("init_point", "sandbox_init_point") if production else ("sandbox_init_point", "init_point")
-    )
-    for key in candidates:
-        url = preference.get(key)
+    """URL de pago de la preferencia.
+
+    Mercado Pago retiró ``sandbox_init_point``: usar esa URL provoca la página
+    fatal del checkout. Siempre se debe usar ``init_point``, incluso con
+    credenciales de prueba; Mercado Pago decide el modo según el Access Token.
+    """
+    for key in ("init_point", "sandbox_init_point"):
+        url = (preference.get(key) or "").strip()
         if url:
             return url
     raise MercadoPagoError("Mercado Pago no devolvió la URL de pago.")

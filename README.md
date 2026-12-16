@@ -72,7 +72,7 @@ Los datos se pueden cambiar con variables de entorno o en `config/settings.py`. 
 | `PUBLIC_BASE_URL` | Dirección pública del sitio para armar los enlaces que se comparten (ej. `https://monsterfood.cl`) | vacío (usa el host actual) |
 | `MERCADO_PAGO_ACCESS_TOKEN` | Access Token de tu aplicación de Mercado Pago (Checkout Pro) | vacío (modo demo) |
 | `MERCADO_PAGO_PUBLIC_KEY` | Public Key de Mercado Pago (opcional, informativa) | vacío |
-| `MERCADO_PAGO_ENV` | Ambiente Mercado Pago: `sandbox` o `production` | `sandbox` |
+| `MERCADO_PAGO_ENV` | Referencial: `sandbox` o `production`. El checkout usa siempre `init_point`; Mercado Pago decide el modo según el Access Token | `sandbox` |
 | `MERCADO_PAGO_WEBHOOK_SECRET` | Clave secreta del webhook de Mercado Pago (recomendada en producción) | vacío (no valida firma) |
 | `DJANGO_SECRET_KEY` | Clave secreta de Django | clave de desarrollo |
 | `DJANGO_DEBUG` | Modo depuración (`True`/`False`) | `True` |
@@ -134,7 +134,7 @@ El proyecto incluye `render.yaml` y `build.sh` listos para Render:
 2. En Render entra a **New → Blueprint**, conecta el repositorio y aplica el `render.yaml`. Render creará el servicio `monsterfood`, instalará dependencias, recolectará estáticos, aplicará migraciones, sincronizará la carta y creará el usuario staff si definiste `STAFF_USERNAME` y `STAFF_PASSWORD`.
 3. En **Environment** completa las variables que quedaron vacías: `MERCADO_PAGO_ACCESS_TOKEN`, `MERCADO_PAGO_PUBLIC_KEY`, `MERCADO_PAGO_WEBHOOK_SECRET`, `WHATSAPP_CLOUD_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `ORDER_ALERT_WHATSAPP`, `BUSINESS_WHATSAPP` y las credenciales `STAFF_*`. `DJANGO_SECRET_KEY` se genera solo.
 4. Cuando el servicio esté disponible, copia su URL (`https://…onrender.com`). En Mercado Pago → **Webhooks** agrega `https://TU-URL.onrender.com/pago/mercadopago/webhook/` para el evento **Pagos** y copia la firma secreta a `MERCADO_PAGO_WEBHOOK_SECRET`.
-5. Para pruebas usa `MERCADO_PAGO_ENV=sandbox` y las credenciales de prueba de Mercado Pago; para cobrar de verdad cambia a credenciales de producción y `MERCADO_PAGO_ENV=production`.
+5. Para pruebas usa las credenciales de prueba de Mercado Pago; para cobrar de verdad cambia a las credenciales de producción de tu cuenta. No uses `sandbox_init_point`: Mercado Pago lo retiró y provoca una página de error fatal en el checkout; la app siempre redirige con `init_point`.
 
 > **Nota sobre Render gratis:** el servicio duerme por inactividad (la primera carga puede tardar unos segundos) y el disco de SQLite es efímero: los pedidos creados se pierden al reiniciar o redesplegar. Para producción real usa una base de datos persistente o un disco de Render.
 

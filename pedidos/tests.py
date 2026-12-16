@@ -354,7 +354,8 @@ class CreateOrderTests(MenuBaseTestCase):
 
         response = self.client.get(reverse("mercado_pago_start", kwargs={"token": order.token}))
         self.assertEqual(response.status_code, 302)
-        self.assertIn("sandbox.mercadopago.com", response["Location"])
+        self.assertIn("www.mercadopago.cl", response["Location"])
+        self.assertNotIn("sandbox_init_point", response["Location"])
         order.refresh_from_db()
         self.assertEqual(order.payment_preference_id, "pref-123")
 
