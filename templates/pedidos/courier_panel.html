@@ -1,0 +1,181 @@
+{% extends "pedidos/kitchen_base.html" %}
+{% load static pedidos_tags %}
+
+{% block title %}Reparto en vivo · {{ business.name }}{% endblock %}
+{% block meta_description %}Panel móvil del repartidor: pedidos, direcciones, ingredientes y alertas.{% endblock %}
+{% block body_class %}kitchen-page courier-page{% endblock %}
+
+{% block content %}
+<section class="kitchen-shell courier-shell"
+         data-reparto-root
+         data-updates-url="{{ updates_url }}"
+         data-latest="{{ latest_iso }}">
+  <div class="container container--wide">
+
+    <header class="kitchen-heading courier-heading">
+      <div>
+        <span class="eyebrow eyebrow--light"><span class="pulse-dot"></span> Reparto en vivo</span>
+        <h1>Pedidos para <em>llevar</em></h1>
+        <p>Orden, ubicación e ingredientes de cada delivery. Se actualiza automáticamente.</p>
+      </div>
+      <div class="courier-alert-card">
+        <div class="courier-alert-info">
+          <span class="courier-alert-icon" aria-hidden="true">🔔</span>
+          <div>
+            <strong data-notify-state>Alertas desactivadas</strong>
+            <small>Notificaciones, vibración y sonido en este celular</small>
+          </div>
+        </div>
+        <div class="courier-alert-actions">
+          <button type="button" class="btn btn-primary" data-enable-alerts>Activar alertas</button>
+          <button type="button" class="btn btn-soft" data-test-alert>Probar</button>
+        </div>
+      </div>
+    </header>
+
+    <div class="courier-summary">
+      <div class="courier-summary-item">
+        <span>Deliveries activos</span>
+        <strong>{{ orders|length }}</strong>
+      </div>
+      <div class="courier-summary-item courier-summary-item--ready">
+        <span>Listos para salir</span>
+        <strong>{{ ready_count }}</strong>
+      </div>
+      <button type="button" class="btn btn-soft" data-refresh-page>Actualizar ahora</button>
+    </div>
+
+    {% if orders %}
+    <div class="courier-list" data-courier-list>
+      {% for order in orders %}
+      <article class="courier-order status-{{ order.status }}" data-order-id="{{ order.pk }}" data-order-status="{{ order.status }}">
+        <header class="courier-order-head">
+          <div class="courier-order-title">
+            <span class="order-code">{{ order.display_code }}</span>
+            <span class="order-time">{{ order.created_at|hace }}</span>
+          </div>
+          <span class="status-pill status-{{ order.status }}">{{ order.get_status_display }}</span>
+        </header>
+
+        <div class="courier-address-block">
+          <span class="courier-label">📍 Dirección de entrega</span>
+          <p class="courier-address">{{ order.address }}</p>
+          {% if order.has_custom_location %}
+          <p class="courier-pin-note">📌 El cliente fijó su ubicación en el mapa</p>
+          {% endif %}
+          <div class="courier-address-actions">
+            <a class="btn-kitchen btn-kitchen--primary" href="{{ order.maps_url }}" target="_blank" rel="noopener">Abrir en Maps ↗</a>
+            <a class="btn-kitchen btn-kitchen--link" href="tel:{{ order.customer_phone }}">Llamar</a>
+          </div>
+        </div>
+
+        <div class="courier-customer">
+          <div class="order-avatar" aria-hidden="true">{{ order.customer_name|iniciales }}</div>
+          <div>
+            <strong>{{ order.customer_name }}</strong>
+            <a href="tel:{{ order.customer_phone }}">{{ order.customer_phone }}</a>
+          </div>
+        </div>
+
+        {% if order.is_on_site %}
+        <div class="courier-collect">
+          <span>💵 Cobrar al entregar</span>
+          <strong>{{ order.amount_to_collect_clp }}</strong>
+        </div>
+        {% else %}
+        <div class="courier-collect courier-collect--paid">
+          <span>💳 {{ order.get_payment_method_display }}</span>
+          <strong>{{ order.get_payment_status_display }}</strong>
+        </div>
+        {% endif %}
+
+        <div class="courier-bag">
+          <span class="courier-label">🛍️ Llevar en la bolsa</span>
+          <ul class="courier-items">
+            {% for item in order.items.all %}
+            <li>
+              <div class="courier-item-main">
+                <span class="order-qty">{{ item.quantity }}×</span>
+                <strong>{{ item.product_name }}</strong>
+              </div>
+              {% if item.product.description %}
+              <p class="courier-ingredients"><span>Ingredientes:</span> {{ item.product.description }}</p>
+              {% endif %}
+              {% if item.notes %}
+              <p class="order-item-note">📝 {{ item.notes }}</p>
+              {% endif %}
+            </li>
+            {% endfor %}
+          </ul>
+        </div>
+
+        {% if order.notes %}
+        <div class="order-notes">
+          <strong>Comentarios del cliente</strong>
+          <p>{{ order.notes }}</p>
+        </div>
+        {% endif %}
+
+        <div class="order-total">
+          <span>Total del pedido · {{ order.get_payment_method_display }}</span>
+          <strong>{{ order.total_clp }}</strong>
+        </div>
+
+        <div class="order-actions">
+          {% if order.status == "listo" %}
+          <form method="post" action="{% url 'cocina_order_action' %}" class="order-action-form" data-order-form data-confirm="¿Confirmas que entregaste el pedido {{ order.display_code }}?">
+            {% csrf_token %}
+            <input type="hidden" name="order_id" value="{{ order.pk }}">
+            <input type="hidden" name="action" value="advance">
+            <input type="hidden" name="origen" value="reparto">
+            <button type="submit" class="btn-kitchen btn-kitchen--primary">
+              Marcar como entregado
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            </button>
+          </form>
+          {% else %}
+          <span class="courier-wait">⏳ Aún en cocina — te avisaremos cuando esté listo</span>
+          {% endif %}
+          {% if order.courier_wa_url %}
+          <a class="btn-kitchen btn-kitchen--whatsapp" href="{{ order.courier_wa_url }}" target="_blank" rel="noopener">Enviarme el aviso por WhatsApp</a>
+          {% endif %}
+          <a class="btn-kitchen btn-kitchen--link" href="{% url 'order_success' order.token %}" target="_blank" rel="noopener">Seguimiento ↗</a>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="kitchen-empty">
+      <div class="empty-art" aria-hidden="true">🛵</div>
+      <h3>No hay deliveries activos</h3>
+      <p>Cuando un cliente haga un pedido con delivery aparecerá aquí y te avisaremos al celular.</p>
+      <a class="btn btn-ghost" href="{% url 'cocina_panel' %}?estado=activos">Ir al panel de cocina</a>
+    </div>
+    {% endif %}
+
+    {% if delivered_today %}
+    <section class="courier-done">
+      <h2>Entregados hoy</h2>
+      <ul>
+        {% for order in delivered_today %}
+        <li>
+          <span class="order-code">{{ order.display_code }}</span>
+          <span class="courier-done-address">{{ order.address }}</span>
+          <strong>{{ order.total_clp }}</strong>
+        </li>
+        {% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+  </div>
+</section>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden>
+  <span class="toast-icon" data-toast-icon aria-hidden="true">🔔</span>
+  <span data-toast-message></span>
+</div>
+{% endblock %}
+
+{% block kitchen_scripts %}
+<script src="{% static 'pedidos/js/reparto.js' %}" defer></script>
+{% endblock %}

@@ -1,0 +1,4 @@
+Django==5.2.20
+tzdata==2026.6
+gunicorn==23.0.0
+whitenoise==6.11.0

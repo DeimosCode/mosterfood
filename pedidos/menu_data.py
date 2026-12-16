@@ -1,0 +1,141 @@
+"""Carta oficial de Monsterfood Chile. Se usa en `seed_menu` y en migraciones."""
+
+MENU_INICIAL = [
+    {
+        "name": "Hamburguesas",
+        "slug": "hamburguesas",
+        "icon": "🍔",
+        "tagline": "Carne a la plancha y pan suave. Sabor de verdad.",
+        "products": [
+            {
+                "name": "Italiana",
+                "description": "Carne, tomate, mayo y palta.",
+                "price": 4500,
+                "emoji": "🍔",
+                "is_featured": True,
+            },
+            {
+                "name": "Clasic",
+                "description": "Carne, lechuga, cebolla y mayo.",
+                "price": 4500,
+                "emoji": "🍔",
+                "is_featured": False,
+            },
+            {
+                "name": "Cheese",
+                "description": "Carne y queso.",
+                "price": 4000,
+                "emoji": "🧀",
+                "is_featured": False,
+            },
+            {
+                "name": "Bacon Cheese",
+                "description": "Tocino, cebolla, carne y queso.",
+                "price": 6000,
+                "emoji": "🥓",
+                "is_featured": True,
+            },
+        ],
+    },
+    {
+        "name": "Churrascos",
+        "slug": "churrascos",
+        "icon": "🥩",
+        "tagline": "A la plancha, con los ingredientes que hacen la diferencia.",
+        "products": [
+            {
+                "name": "Italiano",
+                "description": "Tomate, palta, mayo y carne.",
+                "price": 5000,
+                "emoji": "🥩",
+                "is_featured": True,
+            },
+            {
+                "name": "Chacarero",
+                "description": "Poroto verde, tomate y carne.",
+                "price": 5000,
+                "emoji": "🥩",
+                "is_featured": False,
+            },
+            {
+                "name": "Barros Luco",
+                "description": "Queso y carne.",
+                "price": 5000,
+                "emoji": "🧀",
+                "is_featured": False,
+            },
+        ],
+    },
+    {
+        "name": "Completos & Ass",
+        "slug": "completos-ass",
+        "icon": "🌭",
+        "tagline": "Lo clásico chileno y nuestras versiones con carne.",
+        "products": [
+            {
+                "name": "Completo Italiano",
+                "description": "Vienesa, palta, tomate y mayo.",
+                "price": 2500,
+                "emoji": "🌭",
+                "is_featured": True,
+            },
+            {
+                "name": "Completo Tradicional",
+                "description": "Vienesa, tomate, salsa americana y chucrut.",
+                "price": 2500,
+                "emoji": "🌭",
+                "is_featured": False,
+            },
+            {
+                "name": "Dinámico",
+                "description": "Vienesa, tomate, palta y salsa americana.",
+                "price": 3000,
+                "emoji": "🌭",
+                "is_featured": False,
+            },
+            {
+                "name": "Ass Italiano",
+                "description": "Carne, palta, tomate y mayo.",
+                "price": 4500,
+                "emoji": "🥪",
+                "is_featured": True,
+            },
+            {
+                "name": "Ass Dinámico",
+                "description": "Carne, palta, tomate y salsa americana.",
+                "price": 5000,
+                "emoji": "🥪",
+                "is_featured": False,
+            },
+            {
+                "name": "Ass Completo",
+                "description": "Carne, tomate, salsa americana y chucrut.",
+                "price": 5000,
+                "emoji": "🥪",
+                "is_featured": False,
+            },
+        ],
+    },
+    {
+        "name": "Papas Fritas",
+        "slug": "papas-fritas",
+        "icon": "🍟",
+        "tagline": "Doradas, crocantes y recién hechas.",
+        "products": [
+            {
+                "name": "Papas Fritas 300g",
+                "description": "Porción de 300 g, doradas y crocantes.",
+                "price": 2000,
+                "emoji": "🍟",
+                "is_featured": True,
+            },
+            {
+                "name": "Papas Fritas 500g",
+                "description": "Porción de 500 g, ideal para compartir.",
+                "price": 3500,
+                "emoji": "🍟",
+                "is_featured": False,
+            },
+        ],
+    },
+]

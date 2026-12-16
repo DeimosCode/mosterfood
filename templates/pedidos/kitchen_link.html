@@ -1,0 +1,76 @@
+{% extends "pedidos/kitchen_base.html" %}
+{% load static %}
+
+{% block title %}Compartir menú · Cocina{% endblock %}
+{% block meta_description %}Comparte el enlace de pedidos por WhatsApp.{% endblock %}
+
+{% block content %}
+<section class="kitchen-shell">
+  <div class="container container--narrow">
+    <header class="kitchen-heading kitchen-heading--single">
+      <div>
+        <span class="eyebrow eyebrow--light"><span class="pulse-dot"></span> Difusión</span>
+        <h1>Comparte tu <em>menú</em></h1>
+        <p>Este es el enlace que tus clientes abrirán desde WhatsApp para armar su pedido.</p>
+      </div>
+    </header>
+
+    <div class="share-card">
+      <h2>1. Copia tu enlace</h2>
+      <div class="copy-row">
+        <input type="text" id="menu-url" value="{{ menu_url }}" readonly aria-label="Enlace del menú">
+        <button type="button" class="btn btn-primary" data-copy="#menu-url">Copiar</button>
+      </div>
+      <p class="share-tip">Puedes pegarlo en tu estado de WhatsApp, en tu bio de Instagram o en tus respuestas rápidas.</p>
+
+      <div class="share-actions">
+        <a class="btn btn-whatsapp" href="{{ whatsapp_share_url }}" target="_blank" rel="noopener">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38a9.9 9.9 0 0 0 4.79 1.22h.01c5.46 0 9.91-4.45 9.91-9.91C21.96 6.45 17.5 2 12.04 2Z"/></svg>
+          Compartir por WhatsApp
+        </a>
+        <a class="btn btn-ghost" href="{{ menu_url }}" target="_blank" rel="noopener">Abrir el menú ↗</a>
+        {% if business_whatsapp_url %}
+        <a class="btn btn-ghost" href="{{ business_whatsapp_url }}" target="_blank" rel="noopener">Escribir al negocio ↗</a>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="share-card">
+      <h2>2. Mensaje listo para enviar</h2>
+      <pre class="share-message" id="share-message">{{ share_message }}</pre>
+      <p class="share-url-preview">
+        Enlace incluido en el mensaje:
+        <a href="{{ menu_url }}" target="_blank" rel="noopener">{{ menu_url }}</a>
+      </p>
+      {% if menu_url_is_local %}
+      <p class="share-warning" role="note">
+        ⚠️ Este enlace es local (<strong>127.0.0.1</strong>): solo funciona en este computador y en el celular de otra persona no se abrirá. Publica el sitio con HTTPS o usa un túnel (por ejemplo Cloudflare Tunnel) y configura <code>PUBLIC_BASE_URL</code> con la dirección pública.
+      </p>
+      {% endif %}
+      <button type="button" class="btn btn-ghost" data-copy="#share-message">Copiar mensaje</button>
+    </div>
+
+    <div class="share-steps">
+      <div class="share-step">
+        <span class="step-number">01</span>
+        <h3>Comparte el enlace</h3>
+        <p>Envíalo a tus clientes por WhatsApp o publícalo en tus redes.</p>
+      </div>
+      <div class="share-step">
+        <span class="step-number">02</span>
+        <h3>Ellos arman el pedido</h3>
+        <p>Eligen sus productos, dejan sus datos y confirman en segundos.</p>
+      </div>
+      <div class="share-step">
+        <span class="step-number">03</span>
+        <h3>Llega a tu cocina</h3>
+        <p>El pedido aparece en este panel y tú avanzas su preparación.</p>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block kitchen_scripts %}
+<script src="{% static 'pedidos/js/kitchen.js' %}" defer></script>
+{% endblock %}

@@ -1,0 +1,56 @@
+{% extends "pedidos/base.html" %}
+{% load static pedidos_tags %}
+
+{% block title %}Simulador Mercado Pago · Pedido {{ order.display_code }}{% endblock %}
+{% block meta_description %}Simulador local de pago Mercado Pago para probar pedidos.{% endblock %}
+{% block body_class %}pay-page{% endblock %}
+
+{% block content %}
+<section class="pay-section">
+  <div class="container container--narrow">
+    <div class="pay-card pay-card--demo">
+      <div class="demo-banner">
+        <span aria-hidden="true">🧪</span>
+        <p><strong>Modo demostración.</strong> No hay credenciales reales de Mercado Pago configuradas. Configura <code>MERCADO_PAGO_ACCESS_TOKEN</code> para cobrar de verdad.</p>
+      </div>
+
+      <div class="pay-brand">
+        <span class="pay-brand-mark" aria-hidden="true">💳</span>
+        <div>
+          <span class="eyebrow">Mercado Pago · Simulador</span>
+          <h1>Pagar pedido <em>{{ order.display_code }}</em></h1>
+        </div>
+      </div>
+
+      <div class="demo-summary">
+        <div><span>Comercio</span><strong>{{ business.name }} Chile</strong></div>
+        <div><span>Referencia</span><strong>MF{{ order.pk|stringformat:"06d" }}</strong></div>
+        <div><span>Cliente</span><strong>{{ order.customer_name }}</strong></div>
+        <div><span>Monto</span><strong class="demo-amount">{{ order.total_clp }}</strong></div>
+      </div>
+
+      <div class="demo-card">
+        <span class="demo-card-chip" aria-hidden="true"></span>
+        <span class="demo-card-number">•••• •••• •••• 1234</span>
+        <span class="demo-card-holder">{{ order.customer_name }}</span>
+      </div>
+
+      <p class="pay-sub">Elige cómo quieres que termine el pago simulado. En producción, aquí verás el Checkout Pro real de Mercado Pago.</p>
+
+      <div class="demo-actions">
+        <form method="post" action="{% url 'mercado_pago_demo_confirm' order.token %}">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="pay">
+          <button type="submit" class="btn btn-primary btn-block btn-lg">✅ Pagar {{ order.total_clp }}</button>
+        </form>
+        <form method="post" action="{% url 'mercado_pago_demo_confirm' order.token %}">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="cancel">
+          <button type="submit" class="btn btn-ghost btn-block btn-lg">Cancelar pago</button>
+        </form>
+      </div>
+      <a class="pay-back" href="{% url 'order_success' order.token %}">← Volver a mi pedido</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

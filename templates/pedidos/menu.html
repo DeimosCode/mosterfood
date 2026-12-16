@@ -1,0 +1,341 @@
+{% extends "pedidos/base.html" %}
+{% load static pedidos_tags %}
+
+{% block title %}{{ business.name }} Chile · Menú en línea{% endblock %}
+{% block body_class %}page-menu{% endblock %}
+
+{% block content %}
+<section class="hero hero--monster">
+  <div class="container hero-inner">
+    <div class="hero-copy">
+      <span class="eyebrow eyebrow--light"><span class="pulse-dot"></span> Est. 2023 · Monsterfood Chile</span>
+      <h1>Comida real,<br><em>sabor de verdad.</em></h1>
+      <p class="hero-lead">Hamburguesas, churrascos, completos y papas fritas recién hechos. Arma tu pedido en línea: te lo llevamos a domicilio o lo retiras en el local.</p>
+      <div class="hero-cta">
+        <a class="btn btn-primary btn-lg" href="#menu">
+          Ver el menú
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg>
+        </a>
+        <button class="btn btn-ghost btn-lg" type="button" data-open-cart>Armar mi pedido</button>
+      </div>
+      <ul class="hero-perks">
+        <li><span aria-hidden="true">🛵</span> Delivery {{ delivery_fee_display }} o retiro en local</li>
+        <li><span aria-hidden="true">💳</span> Mercado Pago o pago al recibir</li>
+        <li><span aria-hidden="true">📲</span> Avisamos al repartidor con tu pedido</li>
+      </ul>
+    </div>
+
+    <div class="hero-art hero-art--monster" aria-hidden="true">
+      <div class="hero-photo-frame">
+        <img class="hero-photo" src="{% static 'pedidos/img/burger-hero.jpg' %}" alt="">
+      </div>
+      <img class="hero-logo" src="{% static 'pedidos/img/logo.png' %}" alt="">
+      <span class="float-tag float-tag--1"><span>🍟</span> Papas fritas</span>
+      <span class="float-tag float-tag--2"><span>🥩</span> Churrascos</span>
+      <span class="float-tag float-tag--3"><span>🌭</span> Completos &amp; Ass</span>
+      <span class="hero-sticker">Hecho<br><strong>al momento</strong></span>
+    </div>
+  </div>
+</section>
+
+<section class="menu-section" id="menu">
+  <div class="container">
+    <div class="menu-heading">
+      <div>
+        <span class="eyebrow">Nuestra carta</span>
+        <h2>¿Qué se te antoja <em>hoy</em>?</h2>
+      </div>
+      <p>{{ total_products }} productos · precios en pesos chilenos</p>
+    </div>
+
+    {% if categories %}
+    <nav class="category-nav" aria-label="Categorías del menú">
+      {% for category in categories %}
+      <a class="category-chip" href="#cat-{{ category.slug }}" data-category-link="{{ category.slug }}">
+        <span aria-hidden="true">{{ category.icon }}</span>{{ category.name }}
+      </a>
+      {% endfor %}
+    </nav>
+
+    {% for category in categories %}
+    <section class="menu-category" id="cat-{{ category.slug }}" data-category-section="{{ category.slug }}">
+      <header class="category-head">
+        <span class="category-icon category-{{ category.slug }}" aria-hidden="true">{{ category.icon }}</span>
+        <div>
+          <h2>{{ category.name }}</h2>
+          {% if category.tagline %}<p>{{ category.tagline }}</p>{% endif %}
+        </div>
+        {% if category.slug == "hamburguesas" %}
+        <span class="category-banner" aria-hidden="true"><img src="{% static 'pedidos/img/burger-hero.jpg' %}" alt=""></span>
+        {% elif category.slug == "churrascos" %}
+        <span class="category-banner" aria-hidden="true"><img src="{% static 'pedidos/img/churrasco.jpg' %}" alt=""></span>
+        {% endif %}
+      </header>
+
+      <div class="product-grid">
+        {% for product in category.active_products %}
+        <article class="product-card" data-product-id="{{ product.pk }}">
+          <div class="product-visual category-{{ category.slug }}">
+            <span class="product-emoji" aria-hidden="true">{{ product.display_emoji }}</span>
+            {% if product.is_featured %}<span class="product-badge">⭐ Más pedido</span>{% endif %}
+          </div>
+          <div class="product-body">
+            <h3>{{ product.name }}</h3>
+            <p class="product-desc"><span class="product-ingredients-label">Lleva:</span> {{ product.description }}</p>
+            <div class="product-foot">
+              <span class="product-price">{{ product.price|clp }}</span>
+              <button type="button" class="btn-add js-open-product"
+                data-id="{{ product.pk }}"
+                data-name="{{ product.name }}"
+                data-description="{{ product.description }}"
+                data-price="{{ product.price|stringformat:'d' }}"
+                data-price-display="{{ product.price|clp }}"
+                data-emoji="{{ product.display_emoji }}"
+                data-category="{{ category.name }}"
+                data-category-slug="{{ category.slug }}"
+                aria-label="Agregar {{ product.name }} al pedido">
+                <span>Agregar</span>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+              </button>
+            </div>
+          </div>
+        </article>
+        {% endfor %}
+      </div>
+    </section>
+    {% endfor %}
+    {% else %}
+    <div class="menu-empty">
+      <div class="empty-art">🍽️</div>
+      <h3>Estamos preparando la carta</h3>
+      <p>Vuelve en un ratito: ya estamos cocinando novedades para ti.</p>
+    </div>
+    {% endif %}
+  </div>
+</section>
+
+<section class="how-section" id="como-funciona">
+  <div class="container">
+    <div class="section-heading">
+      <span class="eyebrow">Así de fácil</span>
+      <h2>Tu pedido en <em>3 pasos</em></h2>
+    </div>
+    <div class="steps-grid">
+      <article class="step-card">
+        <span class="step-number">01</span>
+        <div class="step-icon" aria-hidden="true">🍔</div>
+        <h3>Elige tu comida</h3>
+        <p>Explora la carta y agrega tus favoritos. Puedes dejar indicaciones como «sin cebolla» o «salsa aparte».</p>
+      </article>
+      <article class="step-card">
+        <span class="step-number">02</span>
+        <div class="step-icon" aria-hidden="true">📝</div>
+        <h3>Completa tus datos</h3>
+        <p>Elige delivery ({{ delivery_fee_display }}) o retiro, y paga con Mercado Pago o al recibir tu pedido. Agrega comentarios si falta algo.</p>
+      </article>
+      <article class="step-card">
+        <span class="step-number">03</span>
+        <div class="step-icon" aria-hidden="true">🛵</div>
+        <h3>Preparamos y despachamos</h3>
+        <p>Tu pedido entra a la cocina y avisamos al repartidor con el número de orden, la dirección y los ingredientes que debe llevar.</p>
+      </article>
+    </div>
+    <div class="feature-strip" aria-label="Beneficios">
+      <div><span aria-hidden="true">🛵</span><strong>Delivery {{ delivery_fee_display }}</strong><small>Retiro en local sin costo</small></div>
+      <div><span aria-hidden="true">💳</span><strong>Mercado Pago o al recibir</strong><small>Tú eliges cómo pagar</small></div>
+      <div><span aria-hidden="true">🔔</span><strong>Aviso al repartidor</strong><small>Recibe orden, ubicación e ingredientes</small></div>
+    </div>
+  </div>
+</section>
+
+{# ------------------------------------------------------------------ #}
+{# Carrito lateral + checkout                                           #}
+{# ------------------------------------------------------------------ #}
+<div class="overlay" data-overlay hidden></div>
+
+<aside class="cart-drawer" id="cart-drawer" role="dialog" aria-modal="true" aria-labelledby="cart-title" aria-hidden="true">
+  <div class="drawer-head">
+    <button class="icon-btn" type="button" data-close-cart aria-label="Cerrar pedido">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+    <h2 id="cart-title" data-drawer-title>Tu pedido</h2>
+    <button class="icon-btn icon-btn--muted" type="button" data-clear-cart aria-label="Vaciar pedido" title="Vaciar pedido">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V5h6v2M6.5 7l1 12h9l1-12M10 11v5M14 11v5"/></svg>
+    </button>
+  </div>
+
+  <div class="drawer-body">
+    <div class="drawer-view" data-view="cart">
+      <div class="cart-empty" data-cart-empty>
+        <div class="empty-art" aria-hidden="true">🛍️</div>
+        <h3>Tu pedido está vacío</h3>
+        <p>Agrega algo rico del menú y lo tendremos listo para ti.</p>
+        <button class="btn btn-primary" type="button" data-close-cart>Ver el menú</button>
+      </div>
+      <ul class="cart-items" data-cart-items aria-live="polite"></ul>
+    </div>
+
+    <div class="drawer-view" data-view="checkout" hidden>
+      <button class="back-link" type="button" data-show-view="cart">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+        Volver a mi pedido
+      </button>
+      <div class="checkout-summary" data-checkout-summary></div>
+
+      <form id="checkout-form" class="checkout-form" novalidate>
+        {% csrf_token %}
+        <div class="form-error-banner" data-form-error role="alert" hidden></div>
+
+        <div class="field">
+          <label for="id_customer_name">Nombre y apellido <span class="req">*</span></label>
+          <input type="text" id="id_customer_name" name="customer_name" maxlength="100" autocomplete="name" placeholder="Ej: Camila Rojas" value="{{ prefill.customer_name|default:'' }}" required>
+          <p class="field-error" data-error-for="customer_name"></p>
+        </div>
+
+        <div class="field">
+          <label for="id_customer_phone">Teléfono / WhatsApp <span class="req">*</span></label>
+          <input type="tel" id="id_customer_phone" name="customer_phone" maxlength="30" autocomplete="tel" inputmode="tel" placeholder="+56 9 1234 5678" value="{{ prefill.customer_phone|default:'' }}" required>
+          <p class="field-error" data-error-for="customer_phone"></p>
+        </div>
+
+        <fieldset class="field">
+          <legend>¿Cómo lo quieres? <span class="req">*</span></legend>
+          <div class="choice-grid choice-grid--2">
+            <label class="choice-card">
+              <input type="radio" name="delivery_method" value="delivery" {% if prefill.delivery_method != 'retiro' %}checked{% endif %}>
+              <span class="choice-content"><strong>🛵 Delivery</strong><small>A tu dirección · +{{ delivery_fee_display }}</small></span>
+            </label>
+            <label class="choice-card">
+              <input type="radio" name="delivery_method" value="retiro" {% if prefill.delivery_method == 'retiro' %}checked{% endif %}>
+              <span class="choice-content"><strong>🏪 Retiro en local</strong><small>Lo pasas a buscar · sin costo</small></span>
+            </label>
+          </div>
+        </fieldset>
+
+        <div data-address-field>
+          <div class="field">
+            <label for="id_address">Dirección de entrega <span class="req">*</span></label>
+            <input type="text" id="id_address" name="address" maxlength="220" autocomplete="street-address" placeholder="Calle, número, depto. y referencia" value="{{ prefill.address|default:'' }}">
+            <p class="field-error" data-error-for="address"></p>
+          </div>
+
+          <div class="field">
+            <label for="id_location_url">Ubicación en Google Maps <small>(opcional)</small></label>
+            <input type="url" id="id_location_url" name="location_url" maxlength="500" inputmode="url" placeholder="https://maps.app.goo.gl/..." value="{{ prefill.location_url|default:'' }}">
+            <p class="field-hint">Pega el enlace de tu pin en Google Maps o toca el botón para fijar tu ubicación actual.</p>
+            <div class="location-actions">
+              <button type="button" class="btn-location" data-use-location>
+                <span aria-hidden="true">📍</span> Usar mi ubicación actual
+              </button>
+              <span class="location-status" data-location-status role="status"></span>
+            </div>
+            <input type="hidden" name="latitude" id="id_latitude" value="">
+            <input type="hidden" name="longitude" id="id_longitude" value="">
+            <p class="field-error" data-error-for="location_url"></p>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="id_payment_method">¿Cómo vas a pagar? <span class="req">*</span></label>
+          <select id="id_payment_method" name="payment_method" required>
+            <option value="mercadopago" {% if prefill.payment_method == 'mercadopago' or prefill.payment_method == 'webpay' or not prefill.payment_method %}selected{% endif %}>💳 Mercado Pago (tarjeta débito/crédito)</option>
+            <option value="en_lugar" {% if prefill.payment_method == 'en_lugar' %}selected{% endif %}>💵 Pago en el lugar de entrega</option>
+          </select>
+          <p class="payment-note" data-payment-note></p>
+          <p class="field-error" data-error-for="payment_method"></p>
+        </div>
+
+        <div class="field">
+          <label for="id_notes">Comentarios adicionales <small>(opcional)</small></label>
+          <textarea id="id_notes" name="notes" rows="2" maxlength="500" placeholder="Ej: sin mayo, tocar el timbre, referencia de ubicación, llevar vuelto..."></textarea>
+          <p class="field-error" data-error-for="notes"></p>
+        </div>
+        <p class="field-error" data-error-for="__all__"></p>
+
+        <div class="checkout-breakdown">
+          <div><span>Subtotal</span><strong data-checkout-subtotal>$0</strong></div>
+          <div data-checkout-fee-row><span>Delivery</span><strong data-checkout-fee>$0</strong></div>
+        </div>
+        <div class="checkout-total-row">
+          <span>Total a pagar</span>
+          <strong data-checkout-total>$0</strong>
+        </div>
+
+        <button class="btn btn-primary btn-block btn-lg" type="submit" data-submit-order>
+          <span data-submit-label>Confirmar pedido</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </button>
+        <p class="secure-note"><span aria-hidden="true">🔒</span> Tus datos solo se usan para coordinar este pedido.</p>
+      </form>
+    </div>
+  </div>
+
+  <div class="drawer-foot" data-drawer-foot>
+    <div class="drawer-total">
+      <span>Subtotal</span>
+      <strong data-cart-subtotal>$0</strong>
+    </div>
+    <p class="drawer-delivery-note">🛵 Delivery +{{ delivery_fee_display }} · Retiro sin costo</p>
+    <button class="btn btn-primary btn-block btn-lg" type="button" data-show-view="checkout">
+      Continuar con mis datos
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+    </button>
+  </div>
+</aside>
+
+{# ------------------------------------------------------------------ #}
+{# Modal de producto                                                    #}
+{# ------------------------------------------------------------------ #}
+<dialog class="product-dialog" id="product-dialog" aria-labelledby="dialog-title">
+  <form class="product-form" id="product-form" method="dialog" novalidate>
+    <button type="button" class="dialog-close icon-btn" data-close-dialog aria-label="Cerrar ventana">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+    </button>
+    <div class="dialog-visual category-hamburguesas" data-dialog-visual>
+      <span class="dialog-emoji" data-dialog-emoji aria-hidden="true">🍔</span>
+      <span class="dialog-tag" data-dialog-category>Hamburguesas</span>
+    </div>
+    <div class="dialog-body">
+      <h2 id="dialog-title" data-dialog-name>Producto</h2>
+      <p class="dialog-desc" data-dialog-description></p>
+
+      <div class="dialog-row">
+        <div class="qty-control">
+          <button type="button" data-dialog-dec aria-label="Quitar una unidad">−</button>
+          <input type="number" data-dialog-qty value="1" min="1" max="20" inputmode="numeric" aria-label="Cantidad">
+          <button type="button" data-dialog-inc aria-label="Agregar una unidad">+</button>
+        </div>
+        <span class="dialog-price" data-dialog-price>$0</span>
+      </div>
+
+      <div class="field">
+        <label for="dialog-note">¿Alguna indicación? <small>(opcional)</small></label>
+        <textarea id="dialog-note" data-dialog-note rows="2" maxlength="200" placeholder="Ej: sin cebolla, salsa aparte, bien cocido..."></textarea>
+      </div>
+
+      <button type="submit" class="btn btn-primary btn-block btn-lg" data-dialog-submit>Agregar al pedido</button>
+    </div>
+  </form>
+</dialog>
+
+<button class="mobile-cart-bar" type="button" data-open-cart aria-label="Ver mi pedido">
+  <span class="mobile-cart-icon" aria-hidden="true">🛍️<span class="cart-badge" data-cart-count>0</span></span>
+  <span class="mobile-cart-text">
+    <strong>Ver mi pedido</strong>
+    <small data-mobile-cart-count>0 productos</small>
+  </span>
+  <span class="mobile-cart-total" data-cart-total-mobile>$0</span>
+</button>
+
+<div class="toast" id="toast" role="status" aria-live="polite" hidden>
+  <span class="toast-icon" data-toast-icon aria-hidden="true">✓</span>
+  <span data-toast-message></span>
+</div>
+
+{{ cart_data|json_script:"cart-data" }}
+{% endblock %}
+
+{% block scripts %}
+{{ menu_config|json_script:"menu-config" }}
+<script src="{% static 'pedidos/js/menu.js' %}" defer></script>
+{% endblock %}

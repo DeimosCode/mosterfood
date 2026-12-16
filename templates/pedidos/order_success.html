@@ -1,0 +1,169 @@
+{% extends "pedidos/base.html" %}
+{% load static pedidos_tags %}
+
+{% block title %}Pedido {{ order.display_code }} · {{ business.name }}{% endblock %}
+{% block meta_description %}Resumen de tu pedido {{ order.display_code }} en {{ business.name }}.{% endblock %}
+{% block body_class %}success-page{% endblock %}
+
+{% block content %}
+<section class="success-section">
+  <div class="container container--narrow">
+    <div class="success-card"
+         data-order-tracking
+         data-status-url="{% url 'order_status' order.token %}"
+         data-status="{{ order.status }}"
+         data-progress="{{ order.progress_step }}"
+         data-final="{% if order.is_final %}true{% else %}false{% endif %}">
+
+      <div class="success-hero">
+        <div class="success-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5 9.5 18 20 6.5"/></svg>
+        </div>
+        <span class="eyebrow">Pedido {{ order.display_code }} · {{ order.created_at|date:"d/m/Y H:i" }}</span>
+        <h1>¡Gracias, {{ order.customer_name|primer_nombre }}!</h1>
+        <p class="success-lead" data-status-message>{{ order.status_message }}</p>
+        <span class="status-pill status-{{ order.status }}" data-status-pill>{{ order.get_status_display }}</span>
+        {% if order.is_mercado_pago and order.is_paid %}
+        <span class="pay-pill pay-pill--paid">💳 Pago Mercado Pago confirmado</span>
+        {% endif %}
+      </div>
+
+      {% if payment_notice %}
+      <div class="payment-notice payment-notice--{{ payment_notice_type }}" role="status">
+        <span aria-hidden="true">{% if payment_notice_type == "success" %}✅{% elif payment_notice_type == "error" %}⚠️{% else %}ℹ️{% endif %}</span>
+        <p>{{ payment_notice }}</p>
+      </div>
+      {% endif %}
+
+      {% if mercado_pago_start_url %}
+      <div class="webpay-panel">
+        <div>
+          <strong>Falta confirmar tu pago</strong>
+          <p>Paga {{ order.total_clp }} con Mercado Pago (tarjeta de débito o crédito, o saldo en cuenta). Tu pedido ya quedó registrado.</p>
+          {% if mercado_pago_demo %}
+          <p class="webpay-demo-note">Modo demostración activo: no hay credenciales de Mercado Pago configuradas, así que verás un simulador de pago local.</p>
+          {% endif %}
+        </div>
+        <a class="btn btn-primary btn-lg" href="{{ mercado_pago_start_url }}">
+          Pagar {{ order.total_clp }} con Mercado Pago
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </a>
+      </div>
+      {% endif %}
+
+      <div class="status-track-wrap" data-status-track-wrap>
+        <ol class="status-track" data-status-track data-progress="{{ order.progress_step }}">
+          <li class="status-step" data-step="1">
+            <span class="status-dot" aria-hidden="true">1</span>
+            <span class="status-label">Recibido</span>
+          </li>
+          <li class="status-step" data-step="2">
+            <span class="status-dot" aria-hidden="true">2</span>
+            <span class="status-label">En preparación</span>
+          </li>
+          <li class="status-step" data-step="3">
+            <span class="status-dot" aria-hidden="true">3</span>
+            <span class="status-label">{% if order.delivery_method == "delivery" %}En camino{% else %}Listo{% endif %}</span>
+          </li>
+          <li class="status-step" data-step="4">
+            <span class="status-dot" aria-hidden="true">4</span>
+            <span class="status-label">Entregado</span>
+          </li>
+        </ol>
+        <p class="status-cancel-note" data-cancel-note {% if order.status != "cancelado" %}hidden{% endif %}>Este pedido fue cancelado. Escríbenos si tienes dudas.</p>
+      </div>
+
+      <div class="success-body">
+        <div class="ticket">
+          <div class="ticket-head">
+            <h2>Detalle del pedido</h2>
+            <span class="ticket-code">{{ order.display_code }}</span>
+          </div>
+          <ul class="ticket-items">
+            {% for item in order.items.all %}
+            <li class="ticket-item">
+              <span class="ticket-emoji" aria-hidden="true">{{ item.product.display_emoji }}</span>
+              <div class="ticket-info">
+                <strong>{{ item.quantity }} × {{ item.product_name }}</strong>
+                <small>{{ item.unit_price_clp }} c/u</small>
+                {% if item.notes %}<span class="ticket-note">📝 {{ item.notes }}</span>{% endif %}
+              </div>
+              <span class="ticket-price">{{ item.line_total_clp }}</span>
+            </li>
+            {% endfor %}
+          </ul>
+          <div class="ticket-breakdown">
+            <div><span>Subtotal</span><strong>{{ order.subtotal_clp }}</strong></div>
+            {% if order.delivery_fee %}
+            <div><span>Delivery</span><strong>{{ order.delivery_fee_clp }}</strong></div>
+            {% endif %}
+          </div>
+          <div class="ticket-total">
+            <span>Total</span>
+            <strong>{{ order.total_clp }}</strong>
+          </div>
+        </div>
+
+        <div class="order-facts">
+          <div class="fact">
+            <span class="fact-label">Entrega</span>
+            <strong>{{ order.get_delivery_method_display }}</strong>
+            {% if order.delivery_method == "delivery" and order.address %}<span>{{ order.address }}</span>{% endif %}
+            {% if order.delivery_method == "delivery" and map_url %}
+            <a class="fact-link" href="{{ map_url }}" target="_blank" rel="noopener">📍 Ver ubicación en Google Maps</a>
+            {% endif %}
+          </div>
+          <div class="fact">
+            <span class="fact-label">Pago</span>
+            <strong>{{ order.get_payment_method_display }}</strong>
+            <span>{% if order.is_mercado_pago or order.is_webpay %}{{ order.get_payment_status_display }}{% elif order.delivery_method == "delivery" %}Cobro al entregar: {{ order.amount_to_collect_clp }}{% else %}Pagas al retirar en el local{% endif %}</span>
+          </div>
+          <div class="fact">
+            <span class="fact-label">Cliente</span>
+            <strong>{{ order.customer_name }}</strong>
+            <span>{{ order.customer_phone }}</span>
+          </div>
+          {% if order.notes %}
+          <div class="fact fact--wide">
+            <span class="fact-label">Comentarios del pedido</span>
+            <strong>{{ order.notes }}</strong>
+          </div>
+          {% endif %}
+        </div>
+
+        {% if order.delivery_method == "delivery" %}
+        <div class="courier-note">
+          <span aria-hidden="true">🛵</span>
+          <p><strong>Tu pedido ya está registrado.</strong> El repartidor recibe el número de orden, la ubicación y los ingredientes que debe llevar. Puedes volver a esta página para revisar el avance.</p>
+        </div>
+        {% endif %}
+
+        <div class="success-actions">
+          <a class="btn btn-primary btn-lg" href="{% url 'order_receipt' order.token %}" download>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 11 5 5 5-5"/><path d="M5 21h14"/></svg>
+            Descargar comprobante (PDF)
+          </a>
+          {% if wa_link %}
+          <a class="btn btn-whatsapp btn-lg" href="{{ wa_link }}" target="_blank" rel="noopener">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38a9.9 9.9 0 0 0 4.79 1.22h.01c5.46 0 9.91-4.45 9.91-9.91C21.96 6.45 17.5 2 12.04 2Zm5.8 14.13c-.24.68-1.41 1.31-1.95 1.36-.54.05-1.05.24-3.54-.73-2.99-1.18-4.89-4.24-5.04-4.44-.15-.2-1.2-1.6-1.2-3.05 0-1.45.76-2.16 1.03-2.46.27-.3.59-.37.79-.37.2 0 .39 0 .56.01.18.01.42-.07.66.51.24.58.83 2.03.9 2.18.07.15.12.32.02.51-.1.2-.15.32-.29.49-.15.17-.31.38-.44.51-.15.15-.3.32-.13.63.17.3.76 1.25 1.63 2.03 1.12 1 2.06 1.31 2.35 1.45.29.15.46.12.63-.07.17-.2.73-.85.93-1.15.19-.3.39-.25.66-.15.27.1 1.7.8 1.99.95.29.15.49.22.56.34.07.12.07.68-.17 1.36Z"/></svg>
+            Enviar resumen por WhatsApp
+          </a>
+          {% endif %}
+          <a class="btn btn-ghost btn-lg" href="{% url 'menu' %}">Volver al menú</a>
+        </div>
+        <p class="success-hint">
+          {% if wa_link %}
+          También recibiremos tu pedido en la cocina. Guarda este enlace: aquí puedes ver el avance de tu pedido en tiempo real.
+          {% else %}
+          Guarda este enlace: aquí puedes ver el avance de tu pedido en tiempo real.
+          {% endif %}
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script src="{% static 'pedidos/js/success.js' %}" defer></script>
+{% endblock %}

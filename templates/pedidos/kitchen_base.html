@@ -1,0 +1,37 @@
+{% extends "pedidos/base.html" %}
+{% load static pedidos_tags %}
+
+{% block body_class %}kitchen-page{% endblock %}
+
+{% block header %}
+<header class="kitchen-bar">
+  <div class="container container--wide kitchen-bar-inner">
+    <a class="kitchen-brand" href="{% url 'cocina_panel' %}">
+      <span class="brand-mark">{% include "pedidos/partials/flame.svg" %}</span>
+      <span>
+        <strong>{{ business.name }}</strong>
+        <small>Panel de cocina</small>
+      </span>
+    </a>
+    <nav class="kitchen-nav" aria-label="Navegación de cocina">
+      <a class="{% if request.resolver_match.url_name == 'cocina_panel' %}is-active{% endif %}" href="{% url 'cocina_panel' %}">Pedidos</a>
+      <a class="{% if request.resolver_match.url_name == 'reparto_panel' %}is-active{% endif %}" href="{% url 'reparto_panel' %}">Reparto</a>
+      <a class="{% if request.resolver_match.url_name == 'cocina_link' %}is-active{% endif %}" href="{% url 'cocina_link' %}">Compartir menú</a>
+      <a href="{% url 'menu' %}" target="_blank" rel="noopener">Ver menú ↗</a>
+    </nav>
+    <div class="kitchen-user">
+      <span class="kitchen-user-chip">{{ request.user.primer_nombre|default:request.user.username }}</span>
+      <form method="post" action="{% url 'cocina_logout' %}">
+        {% csrf_token %}
+        <button type="submit" class="kitchen-logout">Salir</button>
+      </form>
+    </div>
+  </div>
+</header>
+{% endblock %}
+
+{% block footer %}{% endblock %}
+
+{% block scripts %}
+{% block kitchen_scripts %}{% endblock %}
+{% endblock %}

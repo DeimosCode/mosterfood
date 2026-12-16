@@ -1,0 +1,56 @@
+{% extends "pedidos/base.html" %}
+{% load static %}
+
+{% block title %}Acceso cocina · {{ business.name }}{% endblock %}
+{% block meta_description %}Acceso privado para el equipo de cocina de {{ business.name }}.{% endblock %}
+{% block body_class %}kitchen-login-page{% endblock %}
+{% block header %}{% endblock %}
+{% block footer %}{% endblock %}
+
+{% block content %}
+<section class="auth-shell">
+  <div class="auth-card">
+    <div class="auth-visual" aria-hidden="true">
+      <span class="auth-flame">{% include "pedidos/partials/flame.svg" %}</span>
+      <span class="auth-kicker">Monsterfood Chile</span>
+      <h1>El punto de<br>encuentro de<br><em>tu cocina.</em></h1>
+      <p>Revisa los pedidos que llegan, avanza su preparación, avisa al repartidor y comparte el menú con tus clientes.</p>
+      <div class="auth-emoji-row">
+        <span>🍔</span><span>🥩</span><span>🍟</span><span>🌭</span>
+      </div>
+    </div>
+
+    <div class="auth-form-wrap">
+      <a class="auth-back" href="{% url 'menu' %}">← Volver al menú</a>
+      <h2>Ingresa al panel</h2>
+      <p class="auth-sub">Usa tu usuario y contraseña del equipo.</p>
+
+      {% if form.non_field_errors %}
+      <div class="form-error-banner" role="alert">
+        {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+      </div>
+      {% endif %}
+
+      <form method="post" class="auth-form" novalidate>
+        {% csrf_token %}
+        <div class="field">
+          <label for="id_username">Usuario</label>
+          <input type="text" name="username" id="id_username" autocomplete="username" autocapitalize="none" value="{{ form.username.value|default:'' }}" placeholder="Tu usuario" required autofocus>
+          {% for error in form.username.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+        </div>
+        <div class="field">
+          <label for="id_password">Contraseña</label>
+          <input type="password" name="password" id="id_password" autocomplete="current-password" placeholder="Tu contraseña" required>
+          {% for error in form.password.errors %}<p class="field-error">{{ error }}</p>{% endfor %}
+        </div>
+        {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+        <button type="submit" class="btn btn-primary btn-block btn-lg">
+          Entrar al panel
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+        </button>
+      </form>
+      <p class="auth-help">¿No tienes acceso? Pídele al administrador que te cree una cuenta de equipo.</p>
+    </div>
+  </div>
+</section>
+{% endblock %}

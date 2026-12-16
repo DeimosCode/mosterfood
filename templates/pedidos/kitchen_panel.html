@@ -1,0 +1,197 @@
+{% extends "pedidos/kitchen_base.html" %}
+{% load static pedidos_tags %}
+
+{% block title %}Pedidos de hoy · Cocina{% endblock %}
+{% block meta_description %}Panel privado de pedidos.{% endblock %}
+
+{% block content %}
+<section class="kitchen-shell"
+         data-kitchen-root
+         data-updates-url="{% url 'cocina_updates' %}"
+         data-latest="{{ latest_iso }}"
+         data-current-filter="{{ filter_key }}">
+  <div class="container container--wide">
+
+    <header class="kitchen-heading">
+      <div>
+        <span class="eyebrow eyebrow--light"><span class="pulse-dot"></span> Cocina en vivo</span>
+        <h1>Pedidos de <em>hoy</em></h1>
+        <p>{{ today|date:"l d \d\e F \d\e Y"|capfirst }} · se actualiza automáticamente</p>
+      </div>
+      <div class="kitchen-heading-side">
+        <div class="sales-card">
+          <span>Ventas de hoy</span>
+          <strong data-sales-today>{{ sales_today_clp }}</strong>
+          <small>{{ sales_today_orders }} pedido{{ sales_today_orders|pluralize:"s" }} confirmado{{ sales_today_orders|pluralize:"s" }}</small>
+        </div>
+        <a class="btn btn-primary" href="{% url 'reparto_panel' %}">🛵 Reparto</a>
+        <a class="btn btn-soft" href="{% url 'cocina_link' %}">Compartir menú</a>
+      </div>
+    </header>
+
+    <div class="kitchen-stats" aria-label="Resumen de estados">
+      <div class="stat-card stat-card--active">
+        <span class="stat-label">Activos</span>
+        <strong data-stat="active_count">{{ active_count }}</strong>
+        <small>En curso ahora</small>
+      </div>
+      <div class="stat-card stat-card--pending">
+        <span class="stat-label">Pendientes</span>
+        <strong data-stat="pending_count">{{ pending_count }}</strong>
+        <small>Por empezar</small>
+      </div>
+      <div class="stat-card stat-card--preparing">
+        <span class="stat-label">En preparación</span>
+        <strong data-stat="preparing_count">{{ preparing_count }}</strong>
+        <small>En la cocina</small>
+      </div>
+      <div class="stat-card stat-card--ready">
+        <span class="stat-label">Listos</span>
+        <strong data-stat="ready_count">{{ ready_count }}</strong>
+        <small>Para entregar</small>
+      </div>
+    </div>
+
+    <nav class="kitchen-tabs" aria-label="Filtrar pedidos">
+      {% for tab in tabs %}
+      <a href="?estado={{ tab.key }}"
+         class="kitchen-tab {% if tab.active %}is-active{% endif %}"
+         data-kitchen-tab="{{ tab.key }}"
+         {% if tab.active %}aria-current="page"{% endif %}>
+        {{ tab.label }}
+        <span class="kitchen-tab-count" data-tab-count="{{ tab.key }}">{{ tab.count }}</span>
+      </a>
+      {% endfor %}
+    </nav>
+
+    <div class="kitchen-live-note" aria-live="polite">
+      <span class="live-dot" aria-hidden="true"></span>
+      <span data-live-label>Actualizando cada 15 segundos</span>
+    </div>
+
+    {% if orders %}
+    <div class="order-grid">
+      {% for order in orders %}
+      <article class="kitchen-order status-{{ order.status }}" data-order-id="{{ order.pk }}">
+        <header class="order-head">
+          <div>
+            <span class="order-code">{{ order.display_code }}</span>
+            <span class="order-time">{{ order.created_at|hace }}</span>
+          </div>
+          <span class="status-pill status-{{ order.status }}">{{ order.get_status_display }}</span>
+        </header>
+
+        <div class="order-customer">
+          <div class="order-avatar" aria-hidden="true">{{ order.customer_name|iniciales }}</div>
+          <div>
+            <strong>{{ order.customer_name }}</strong>
+            <a href="tel:{{ order.customer_phone }}">{{ order.customer_phone }}</a>
+          </div>
+        </div>
+
+        <div class="order-delivery">
+          <span class="delivery-tag delivery-tag--{{ order.delivery_method }}">
+            {% if order.delivery_method == "delivery" %}🛵 Delivery{% else %}🏪 Retiro en local{% endif %}
+          </span>
+          {% if order.delivery_method == "delivery" and order.address %}
+          <p>{{ order.address }}</p>
+          {% endif %}
+        </div>
+
+        {% if order.delivery_method == "delivery" %}
+        <div class="order-courier">
+          <span class="order-courier-title">Avisos de reparto</span>
+          <div class="order-courier-links">
+            {% if order.courier_wa_url %}
+            <a class="btn-kitchen btn-kitchen--whatsapp" href="{{ order.courier_wa_url }}" target="_blank" rel="noopener">Avisar al repartidor</a>
+            {% endif %}
+          </div>
+        </div>
+        {% endif %}
+
+        <ul class="order-items">
+          {% for item in order.items.all %}
+          <li>
+            <div class="order-item-main">
+              <span class="order-qty">{{ item.quantity }}×</span>
+              <span class="order-item-name">{{ item.product_name }}</span>
+              <span class="order-item-price">{{ item.line_total_clp }}</span>
+            </div>
+            {% if item.notes %}<p class="order-item-note">📝 {{ item.notes }}</p>{% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+
+        {% if order.notes %}
+        <div class="order-notes">
+          <strong>Notas del cliente</strong>
+          <p>{{ order.notes }}</p>
+        </div>
+        {% endif %}
+
+        <div class="order-payment">
+          <div class="order-payment-line">
+            <span>Subtotal</span>
+            <span>{{ order.subtotal_clp }}</span>
+          </div>
+          {% if order.delivery_fee %}
+          <div class="order-payment-line">
+            <span>Delivery</span>
+            <span>{{ order.delivery_fee_clp }}</span>
+          </div>
+          {% endif %}
+          <div class="order-total">
+            <span>Total · {{ order.get_payment_method_display }}</span>
+            <strong>{{ order.total_clp }}</strong>
+          </div>
+          {% if order.is_mercado_pago or order.is_webpay %}
+          <span class="pay-badge {% if order.is_paid %}pay-badge--paid{% else %}pay-badge--pending{% endif %}">
+            💳 {{ order.get_payment_status_display }}{% if order.payment_reference %} · {{ order.payment_reference }}{% endif %}
+          </span>
+          {% else %}
+          <span class="pay-badge pay-badge--collect">💵 Cobrar al entregar: {{ order.amount_to_collect_clp }}</span>
+          {% endif %}
+        </div>
+
+        <div class="order-actions">
+          {% if order.next_status %}
+          <form method="post" action="{% url 'cocina_order_action' %}" class="order-action-form" data-order-form>
+            {% csrf_token %}
+            <input type="hidden" name="order_id" value="{{ order.pk }}">
+            <input type="hidden" name="action" value="advance">
+            <input type="hidden" name="volver" value="{{ filter_key }}">
+            <button type="submit" class="btn-kitchen btn-kitchen--primary">
+              {{ order.next_action_label }}
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+            </button>
+          </form>
+          {% endif %}
+          {% if order.can_cancel %}
+          <form method="post" action="{% url 'cocina_order_action' %}" class="order-action-form" data-order-form data-confirm="¿Seguro que quieres cancelar el pedido {{ order.display_code }}?">
+            {% csrf_token %}
+            <input type="hidden" name="order_id" value="{{ order.pk }}">
+            <input type="hidden" name="action" value="cancel">
+            <input type="hidden" name="volver" value="{{ filter_key }}">
+            <button type="submit" class="btn-kitchen btn-kitchen--danger">Cancelar</button>
+          </form>
+          {% endif %}
+          <a class="btn-kitchen btn-kitchen--link" href="{% url 'order_success' order.token %}" target="_blank" rel="noopener">Seguimiento ↗</a>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="kitchen-empty">
+      <div class="empty-art" aria-hidden="true">🍳</div>
+      <h3>No hay pedidos en esta vista</h3>
+      <p>En cuanto entre un pedido nuevo aparecerá aquí automáticamente.</p>
+      <a class="btn btn-ghost" href="{% url 'cocina_panel' %}?estado=activos">Ver pedidos activos</a>
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}
+
+{% block kitchen_scripts %}
+<script src="{% static 'pedidos/js/kitchen.js' %}" defer></script>
+{% endblock %}

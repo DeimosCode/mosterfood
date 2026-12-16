@@ -1,0 +1,97 @@
+{% load static pedidos_tags %}<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#14110F">
+  <title>{% block title %}{{ business.name }} Chile · Comida real, sabor de verdad{% endblock %}</title>
+  <meta name="description" content="{% block meta_description %}Monsterfood Chile: hamburguesas, churrascos, completos y papas fritas hechos al momento. Pide en línea con delivery o retiro, paga con Mercado Pago o al recibir.{% endblock %}">
+  <meta property="og:title" content="{% block og_title %}{{ business.name }} Chile · Menú en línea{% endblock %}">
+  <meta property="og:description" content="Hamburguesas, churrascos, completos y papas fritas. Delivery o retiro, Mercado Pago o pago al recibir.">
+  <meta property="og:type" content="website">
+  <link rel="icon" type="image/png" href="{% static 'pedidos/img/favicon.png' %}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'pedidos/css/styles.css' %}">
+  <link rel="stylesheet" href="{% static 'pedidos/css/monsterfood.css' %}">
+  {% block extra_head %}{% endblock %}
+</head>
+<body class="{% block body_class %}{% endblock %}">
+{% block header %}
+<header class="site-header site-header--monster">
+  <div class="container header-inner">
+    <a class="brand" href="{% url 'menu' %}" aria-label="{{ business.name }} — ir al inicio">
+      <img class="brand-logo" src="{% static 'pedidos/img/logo.png' %}" alt="" width="58" height="56">
+      <span class="brand-text">
+        <strong>{{ business.name }} <span class="brand-country">Chile</span></strong>
+        <small>{{ business.tagline }}</small>
+      </span>
+    </a>
+    <nav class="header-actions" aria-label="Acciones principales">
+      <a class="header-link" href="{% url 'menu' %}#menu">Menú</a>
+      <a class="header-link" href="{% url 'menu' %}#como-funciona">Cómo funciona</a>
+      {% if request.user.is_staff %}
+      <a class="header-link header-link--staff" href="{% url 'reparto_panel' %}">Reparto</a>
+      {% endif %}
+      {% if last_order_url %}
+      <a class="header-order-link" href="{{ last_order_url }}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h10a1 1 0 0 1 1 1v17l-6-4-6 4V4a1 1 0 0 1 1-1Z"/></svg>
+        <span>Ver mi pedido</span>
+      </a>
+      {% endif %}
+      <button type="button" class="cart-button" data-open-cart aria-label="Abrir carrito">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8h12l-1 12H7L6 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>
+        <span class="cart-button-label">Carrito</span>
+        <span class="cart-badge" data-cart-count>0</span>
+        <span class="cart-button-total" data-cart-total-header></span>
+      </button>
+    </nav>
+  </div>
+</header>
+{% endblock %}
+
+<main id="contenido">
+{% block content %}{% endblock %}
+</main>
+
+{% block footer %}
+<footer class="site-footer site-footer--monster">
+  <div class="container footer-grid">
+    <div class="footer-brand">
+      <a class="brand brand--footer" href="{% url 'menu' %}">
+        <img class="brand-logo" src="{% static 'pedidos/img/logo.png' %}" alt="" width="64" height="62">
+        <span class="brand-text"><strong>{{ business.name }} <span class="brand-country">Chile</span></strong><small>{{ business.tagline }}</small></span>
+      </a>
+      <p>Hamburguesas, churrascos, completos y papas fritas hechos al momento. Delivery o retiro, con pago Mercado Pago o al recibir.</p>
+    </div>
+    <div class="footer-col">
+      <h4>Horario de atención</h4>
+      <p>{{ business.hours }}</p>
+      <h4>Delivery</h4>
+      <p>{{ business.delivery_fee_display }} dentro de la zona de reparto. Retiro en local sin costo.</p>
+    </div>
+    <div class="footer-col">
+      <h4>¿Tienes dudas?</h4>
+      {% if business.has_whatsapp %}
+      <p>Escríbenos y te ayudamos con tu pedido.</p>
+      <a class="footer-wa" href="https://wa.me/{{ business.whatsapp }}" target="_blank" rel="noopener">Escribir por WhatsApp ↗</a>
+      {% else %}
+      <p>Haz tu pedido en línea y te contactaremos para coordinar la entrega.</p>
+      {% endif %}
+      <p class="footer-pay">Pagos con Mercado Pago o al recibir tu pedido.</p>
+    </div>
+  </div>
+  <div class="container footer-bottom">
+    <p>© {% now "Y" %} {{ business.name }} Chile. Todos los derechos reservados.</p>
+    <div class="footer-bottom-right">
+      <p>Est. 2023 · Comida real, sabor de verdad.</p>
+      <a class="footer-internal-link" href="{% if request.user.is_staff %}{% url 'cocina_panel' %}{% else %}{% url 'cocina_login' %}{% endif %}">Acceso interno</a>
+    </div>
+  </div>
+</footer>
+{% endblock %}
+
+{% block scripts %}{% endblock %}
+</body>
+</html>
