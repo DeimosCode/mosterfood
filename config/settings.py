@@ -187,7 +187,7 @@ ORDER_ALERT_WHATSAPP = "".join(
 # el sistema no envía mensajes automáticos, pero genera los enlaces wa.me.
 WHATSAPP_CLOUD_TOKEN = os.environ.get("WHATSAPP_CLOUD_TOKEN", "").strip()
 WHATSAPP_PHONE_NUMBER_ID = os.environ.get("WHATSAPP_PHONE_NUMBER_ID", "").strip()
-WHATSAPP_API_VERSION = os.environ.get("WHATSAPP_API_VERSION", "v21.0").strip()
+WHATSAPP_API_VERSION = os.environ.get("WHATSAPP_API_VERSION", "v25.0").strip()
 
 
 def _env_int(name: str, default: int) -> int:

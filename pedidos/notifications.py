@@ -28,7 +28,7 @@ def _post_whatsapp_payload(payload: dict) -> bool:
     """Envía un payload ya armado a WhatsApp Cloud API. Devuelve True si se aceptó."""
     if not (getattr(settings, "WHATSAPP_CLOUD_TOKEN", "") and getattr(settings, "WHATSAPP_PHONE_NUMBER_ID", "")):
         return False
-    version = getattr(settings, "WHATSAPP_API_VERSION", "v21.0") or "v21.0"
+    version = getattr(settings, "WHATSAPP_API_VERSION", "v25.0") or "v25.0"
     url = f"https://graph.facebook.com/{version}/{settings.WHATSAPP_PHONE_NUMBER_ID}/messages"
     request = Request(
         url,
@@ -80,6 +80,11 @@ def send_whatsapp_message(phone: str, body: str) -> bool:
 def notify_order_whatsapp(order) -> bool:
     """Envía el resumen del pedido al número fijo configurado y marca el envío."""
     if not whatsapp_cloud_configured():
+        logger.warning(
+            "Aviso automático por WhatsApp omitido para el pedido %s: faltan "
+            "WHATSAPP_CLOUD_TOKEN, WHATSAPP_PHONE_NUMBER_ID o ORDER_ALERT_WHATSAPP.",
+            order.display_code,
+        )
         return False
     account = settings.ORDER_ALERT_WHATSAPP
     body = build_order_whatsapp_message(order, settings.BUSINESS_NAME)
