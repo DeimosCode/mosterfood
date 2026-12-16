@@ -120,6 +120,8 @@ Para que Mercado Pago acepte el pago de prueba, **todo debe ser de prueba**: la 
 
 Si mezclas una preferencia de prueba con una cuenta real (o tarjeta real), Mercado Pago muestra el error *“Una de las partes con la que intentas hacer el pago es de prueba”*. Ese error no es de la aplicación: revisa que los tres elementos sean de prueba.
 
+Cuando el pago de prueba quede **aprobado**, el panel de cocina (`/cocina/`) muestra el estado del pago junto al ID de pago (`payment_reference`). Ese ID numérico es el que puedes pegar en **Probar la integración** de Mercado Pago Developers cuando te pide un “Order ID de prueba” (no uses el ID de la preferencia). El ID también queda disponible en Mercado Pago → **Pagos de prueba**.
+
 Para cobrar de verdad, cambia a las credenciales de **producción** (`APP_USR-...`), configura `MERCADO_PAGO_ENV=production` y `MERCADO_PAGO_WEBHOOK_SECRET`, y no uses tarjetas de prueba.
 
 ### Alertas en el celular del repartidor
