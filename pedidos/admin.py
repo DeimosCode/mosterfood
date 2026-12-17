@@ -57,6 +57,7 @@ class OrderAdmin(admin.ModelAdmin):
         "total",
         "payment_reference",
         "payment_preference_id",
+        "payment_order_id",
         "webpay_token",
         "created_at",
         "updated_at",
@@ -73,6 +74,7 @@ class OrderAdmin(admin.ModelAdmin):
                     "payment_status",
                     "payment_reference",
                     "payment_preference_id",
+                    "payment_order_id",
                     "webpay_token",
                 )
             },

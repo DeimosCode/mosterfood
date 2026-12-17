@@ -1,4 +1,4 @@
-"""Integración con Mercado Pago Checkout Pro mediante la API REST oficial.
+"""Integración con Mercado Pago Checkout Pro mediante la API de Orders.
 
 Si no hay `MERCADO_PAGO_ACCESS_TOKEN`, la tienda usa un simulador local
 (`mercado_pago_demo`) para probar todo el flujo sin cobrar dinero real.
@@ -22,7 +22,7 @@ API_BASE = "https://api.mercadopago.com"
 
 
 class MercadoPagoError(Exception):
-    """Error al comunicarse con Mercado Pago o al crear/consultar un pago."""
+    """Error al comunicarse con Mercado Pago o al crear/consultar una order."""
 
 
 def mercado_pago_configured() -> bool:
@@ -71,86 +71,78 @@ def _call(
         ) from exc
 
 
-def create_preference(order, return_url: str, notification_url: str) -> dict:
-    """Crea una preferencia de Checkout Pro y devuelve la respuesta de Mercado Pago."""
+def create_checkout_order(order, return_url: str) -> dict:
+    """Crea una order de Checkout Pro y devuelve la respuesta de Mercado Pago.
+
+    La respuesta incluye el ``id`` de la order (``ORD...``) y la
+    ``checkout_url`` a la que se debe redirigir al comprador.
+    """
     if not mercado_pago_configured():
         raise MercadoPagoError("Mercado Pago no está configurado.")
-    if not return_url.startswith("https://") or not notification_url.startswith("https://"):
+    if not return_url.startswith("https://"):
         raise MercadoPagoError(
-            "Mercado Pago exige una URL pública HTTPS para volver al pedido y recibir "
-            "las notificaciones. Configura PUBLIC_BASE_URL con tu dominio o un túnel público."
+            "Mercado Pago exige una URL pública HTTPS para volver al pedido. "
+            "Configura PUBLIC_BASE_URL con tu dominio o un túnel público."
         )
 
+    amount = str(int(order.total))
     payload = {
+        "type": "online",
+        "processing_mode": "manual",
+        "total_amount": amount,
+        "external_reference": str(order.token),
+        "description": f"Pedido {order.display_code} · {settings.BUSINESS_NAME}",
         "items": [
             {
-                "id": str(order.pk),
                 "title": f"Pedido {order.display_code} · {settings.BUSINESS_NAME}",
-                "description": "Pedido con delivery o retiro",
-                "category_id": "food",
                 "quantity": 1,
-                "currency_id": "CLP",
-                "unit_price": float(order.total),
+                "unit_price": amount,
             }
         ],
-        "payer": {
-            "name": order.customer_name,
-        },
-        "external_reference": str(order.token),
-        "statement_descriptor": "MONSTERFOOD",
-        "back_urls": {
-            "success": return_url,
-            "failure": return_url,
-            "pending": return_url,
-        },
-        "auto_return": "approved",
-        "notification_url": notification_url,
-        "metadata": {
-            "order_id": order.pk,
-            "order_code": order.code,
+        "config": {
+            "online": {
+                "success_url": return_url,
+                "failure_url": return_url,
+                "pending_url": return_url,
+                "auto_return": "approved",
+            }
         },
     }
     result = _call(
         "POST",
-        "/checkout/preferences",
+        "/v1/orders",
         payload,
-        idempotency_key=f"monsterfood-pref-{order.token}",
+        idempotency_key=f"monsterfood-order-{order.token}",
     )
-    if not result.get("id"):
-        raise MercadoPagoError("Mercado Pago no devolvió el ID de la preferencia.")
+    if not result.get("id") or not result.get("checkout_url"):
+        raise MercadoPagoError("Mercado Pago no devolvió el ID o la URL de la order.")
     return result
 
 
-def preference_url(preference: dict) -> str:
-    """URL de pago de la preferencia.
-
-    Mercado Pago retiró ``sandbox_init_point``: usar esa URL provoca la página
-    fatal del checkout. Siempre se debe usar ``init_point``, incluso con
-    credenciales de prueba; Mercado Pago decide el modo según el Access Token.
-    """
-    for key in ("init_point", "sandbox_init_point"):
-        url = (preference.get(key) or "").strip()
-        if url:
-            return url
-    raise MercadoPagoError("Mercado Pago no devolvió la URL de pago.")
+def checkout_url(order_data: dict) -> str:
+    """URL del checkout devuelta por la API de Orders."""
+    url = (order_data.get("checkout_url") or "").strip()
+    if not url:
+        raise MercadoPagoError("Mercado Pago no devolvió la URL de pago.")
+    return url
 
 
-def get_payment(payment_id) -> dict:
-    """Consulta un pago por ID en la API de Mercado Pago."""
+def get_order(order_id) -> dict:
+    """Consulta una order por su ID (``ORD...``) en la API de Mercado Pago."""
     if not mercado_pago_configured():
         raise MercadoPagoError("Mercado Pago no está configurado.")
-    if not payment_id:
-        raise MercadoPagoError("Falta el ID del pago de Mercado Pago.")
-    payment_path = urlparse.quote(str(payment_id), safe="")
-    return _call("GET", f"/v1/payments/{payment_path}")
+    if not order_id:
+        raise MercadoPagoError("Falta el ID de la order de Mercado Pago.")
+    order_path = urlparse.quote(str(order_id), safe="")
+    return _call("GET", f"/v1/orders/{order_path}")
 
 
 def verify_webhook_signature(request, data_id: str) -> bool:
     """Valida el header x-signature de Mercado Pago.
 
     Si no hay `MERCADO_PAGO_WEBHOOK_SECRET` configurado, se acepta la
-    notificación (el pago todavía se valida contra la API antes de marcarlo
-    como pagado).
+    notificación (la order todavía se valida contra la API antes de marcarla
+    como pagada).
     """
     secret = settings.MERCADO_PAGO_WEBHOOK_SECRET
     if not secret:

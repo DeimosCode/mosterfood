@@ -144,6 +144,9 @@ class Order(models.Model):
     payment_preference_id = models.CharField(
         "ID de preferencia de Mercado Pago", max_length=120, blank=True
     )
+    payment_order_id = models.CharField(
+        "ID de order de Mercado Pago", max_length=120, blank=True
+    )
     webpay_token = models.CharField("token Webpay", max_length=120, blank=True)
     whatsapp_notified = models.BooleanField("aviso automático por WhatsApp enviado", default=False)
     notes = models.CharField("notas del pedido", max_length=500, blank=True)

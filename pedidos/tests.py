@@ -7,6 +7,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
+from . import payments
 from .cart import CART_SESSION_KEY, MAX_QUANTITY
 from .models import Category, Order, OrderItem, Product
 from .utils import build_whatsapp_url, format_clp
@@ -340,60 +341,96 @@ class CreateOrderTests(MenuBaseTestCase):
         MERCADO_PAGO_ENV="sandbox",
         PUBLIC_BASE_URL="https://monsterfood.test",
     )
-    @mock.patch("pedidos.views.payments.create_preference")
-    @mock.patch("pedidos.views.payments.get_payment")
-    def test_mercado_pago_real_flow(self, get_payment_mock, create_preference_mock):
+    @mock.patch("pedidos.payments._call")
+    def test_checkout_order_payload_uses_supported_item_fields(self, request_mock):
         self.add_to_cart(self.hamburger)
         self.post_order(self.valid_order_data(payment_method="mercadopago"))
         order = Order.objects.get()
-        create_preference_mock.return_value = {
-            "id": "pref-123",
-            "sandbox_init_point": "https://sandbox.mercadopago.com/checkout/v1/redirect?pref_id=pref-123",
-            "init_point": "https://www.mercadopago.cl/checkout/v1/redirect?pref_id=pref-123",
+        request_mock.return_value = {
+            "id": "ORDTSTPAYLOAD",
+            "checkout_url": "https://www.mercadopago.cl/checkout/v1/redirect?order_id=ORDTSTPAYLOAD",
+        }
+
+        data = payments.create_checkout_order(
+            order, "https://monsterfood.test/pago/mercadopago/retorno/"
+        )
+
+        self.assertEqual(data["id"], "ORDTSTPAYLOAD")
+        method, path, payload = request_mock.call_args.args
+        self.assertEqual(method, "POST")
+        self.assertEqual(path, "/v1/orders")
+        self.assertEqual(payload["total_amount"], str(int(order.total)))
+        self.assertEqual(set(payload["items"][0].keys()), {"title", "quantity", "unit_price"})
+        self.assertEqual(payload["external_reference"], str(order.token))
+        self.assertEqual(payload["config"]["online"]["auto_return"], "approved")
+
+    @override_settings(
+        MERCADO_PAGO_ACCESS_TOKEN="TEST-token-de-prueba",
+        MERCADO_PAGO_ENV="sandbox",
+        PUBLIC_BASE_URL="https://monsterfood.test",
+    )
+    @mock.patch("pedidos.views.payments.get_order")
+    @mock.patch("pedidos.views.payments.create_checkout_order")
+    def test_mercado_pago_real_flow(self, create_checkout_order_mock, get_order_mock):
+        self.add_to_cart(self.hamburger)
+        self.post_order(self.valid_order_data(payment_method="mercadopago"))
+        order = Order.objects.get()
+        create_checkout_order_mock.return_value = {
+            "id": "ORDTST123",
+            "checkout_url": "https://www.mercadopago.cl/checkout/v1/redirect?order_id=ORDTST123",
         }
 
         response = self.client.get(reverse("mercado_pago_start", kwargs={"token": order.token}))
         self.assertEqual(response.status_code, 302)
         self.assertIn("www.mercadopago.cl", response["Location"])
-        self.assertNotIn("sandbox_init_point", response["Location"])
+        self.assertIn("order_id=ORDTST123", response["Location"])
         order.refresh_from_db()
-        self.assertEqual(order.payment_preference_id, "pref-123")
+        self.assertEqual(order.payment_order_id, "ORDTST123")
 
-        get_payment_mock.return_value = {
-            "id": 987654,
-            "status": "approved",
-            "transaction_amount": float(order.total),
-            "currency_id": "CLP",
+        get_order_mock.return_value = {
+            "id": "ORDTST123",
+            "status": "processed",
+            "status_detail": "accredited",
+            "total_amount": str(order.total),
+            "currency": "CLP",
             "external_reference": str(order.token),
+            "transactions": {
+                "payments": [
+                    {"id": "PAY01TEST", "status": "processed", "status_detail": "accredited"}
+                ]
+            },
         }
         response = self.client.get(
             reverse("mercado_pago_return", kwargs={"token": order.token})
-            + "?payment_id=987654&status=approved"
+            + "?order_id=ORDTST123&status=approved"
         )
         self.assertEqual(response.status_code, 302)
         self.assertIn("pago=ok", response["Location"])
         order.refresh_from_db()
         self.assertEqual(order.payment_status, Order.PaymentStatus.PAID)
-        self.assertEqual(order.payment_reference, "987654")
+        self.assertEqual(order.payment_reference, "PAY01TEST")
 
     @override_settings(
         MERCADO_PAGO_ACCESS_TOKEN="TEST-token-de-prueba",
     )
-    @mock.patch("pedidos.views.payments.get_payment")
-    def test_mercado_pago_rejected_payment_is_marked_failed(self, get_payment_mock):
+    @mock.patch("pedidos.views.payments.get_order")
+    def test_mercado_pago_rejected_payment_is_marked_failed(self, get_order_mock):
         self.add_to_cart(self.hamburger)
         self.post_order(self.valid_order_data(payment_method="mercadopago"))
         order = Order.objects.get()
-        get_payment_mock.return_value = {
-            "id": 111222,
-            "status": "rejected",
-            "transaction_amount": float(order.total),
-            "currency_id": "CLP",
+        order.payment_order_id = "ORDTSTREJ"
+        order.save(update_fields=["payment_order_id"])
+        get_order_mock.return_value = {
+            "id": "ORDTSTREJ",
+            "status": "failed",
+            "status_detail": "rejected_by_issuer",
+            "total_amount": str(order.total),
+            "currency": "CLP",
             "external_reference": str(order.token),
         }
         response = self.client.get(
             reverse("mercado_pago_return", kwargs={"token": order.token})
-            + "?payment_id=111222&status=rejected"
+            + "?order_id=ORDTSTREJ&status=rejected"
         )
         self.assertIn("pago=rechazado", response["Location"])
         order.refresh_from_db()
@@ -402,43 +439,53 @@ class CreateOrderTests(MenuBaseTestCase):
     @override_settings(
         MERCADO_PAGO_ACCESS_TOKEN="TEST-token-de-prueba",
     )
-    @mock.patch("pedidos.views.payments.get_payment")
-    def test_mercado_pago_webhook_marks_order_paid(self, get_payment_mock):
+    @mock.patch("pedidos.views.payments.get_order")
+    def test_mercado_pago_webhook_marks_order_paid(self, get_order_mock):
         self.add_to_cart(self.hamburger)
         self.post_order(self.valid_order_data(payment_method="mercadopago"))
         order = Order.objects.get()
-        get_payment_mock.return_value = {
-            "id": 555666,
-            "status": "approved",
-            "transaction_amount": float(order.total),
-            "currency_id": "CLP",
+        order.payment_order_id = "ORDTST555"
+        order.save(update_fields=["payment_order_id"])
+        get_order_mock.return_value = {
+            "id": "ORDTST555",
+            "status": "processed",
+            "status_detail": "accredited",
+            "total_amount": str(order.total),
+            "currency": "CLP",
             "external_reference": str(order.token),
+            "transactions": {
+                "payments": [
+                    {"id": "PAY01WEBHOOK", "status": "processed", "status_detail": "accredited"}
+                ]
+            },
         }
         response = self.client.post(
-            reverse("mercado_pago_webhook") + "?data.id=555666&type=payment",
-            data=json.dumps({"action": "payment.updated", "data": {"id": "555666"}, "type": "payment"}),
+            reverse("mercado_pago_webhook") + "?data.id=ORDTST555&type=order",
+            data=json.dumps(
+                {"action": "order.processed", "data": {"id": "ORDTST555"}, "type": "order"}
+            ),
             content_type="application/json",
         )
         self.assertEqual(response.status_code, 200)
         order.refresh_from_db()
         self.assertEqual(order.payment_status, Order.PaymentStatus.PAID)
-        self.assertEqual(order.payment_reference, "555666")
+        self.assertEqual(order.payment_reference, "PAY01WEBHOOK")
 
     @override_settings(
         MERCADO_PAGO_ACCESS_TOKEN="TEST-token-de-prueba",
         MERCADO_PAGO_WEBHOOK_SECRET="secreto-webhook",
     )
-    @mock.patch("pedidos.views.payments.get_payment")
-    def test_mercado_pago_webhook_rejects_missing_signature(self, get_payment_mock):
+    @mock.patch("pedidos.views.payments.get_order")
+    def test_mercado_pago_webhook_rejects_missing_signature(self, get_order_mock):
         self.add_to_cart(self.hamburger)
         self.post_order(self.valid_order_data(payment_method="mercadopago"))
         response = self.client.post(
-            reverse("mercado_pago_webhook") + "?data.id=555666&type=payment",
-            data=json.dumps({"data": {"id": "555666"}, "type": "payment"}),
+            reverse("mercado_pago_webhook") + "?data.id=ORDTST555&type=order",
+            data=json.dumps({"data": {"id": "ORDTST555"}, "type": "order"}),
             content_type="application/json",
         )
         self.assertEqual(response.status_code, 403)
-        get_payment_mock.assert_not_called()
+        get_order_mock.assert_not_called()
 
     def test_invalid_phone_is_rejected(self):
         self.add_to_cart(self.hamburger)

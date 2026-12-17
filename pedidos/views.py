@@ -339,40 +339,65 @@ def _as_decimal(value):
         return None
 
 
-def _apply_mercado_pago_payment(order: Order, payment: dict) -> str:
-    """Actualiza el pedido según un pago verificado de Mercado Pago.
+def _apply_mercado_pago_order(order: Order, mp_order: dict) -> str:
+    """Actualiza el pedido según una order verificada de Mercado Pago.
 
-    Devuelve `ok`, `rechazado`, `pendiente` o `error`.
+    En la API de Orders un pago aprobado tiene ``status == "processed"`` y
+    ``status_detail == "accredited"``. Devuelve ``ok``, ``rechazado``,
+    ``cancelado``, ``pendiente`` o ``error``.
     """
-    status = str(payment.get("status") or "").lower()
-    payment_id = str(payment.get("id") or "")[:80]
-    external_reference = payment.get("external_reference")
+    status = str(mp_order.get("status") or "").lower()
+    status_detail = str(mp_order.get("status_detail") or "").lower()
+    order_id = str(mp_order.get("id") or "")[:80]
+    external_reference = mp_order.get("external_reference")
     if external_reference and str(external_reference) != str(order.token):
         return "error"
-    amount = _as_decimal(payment.get("transaction_amount"))
-    if amount is None or amount != Decimal(order.total):
+    amount = _as_decimal(mp_order.get("total_amount"))
+    if amount is None or amount != order.total:
         return "error"
-    currency = payment.get("currency_id")
+    currency = mp_order.get("currency") or mp_order.get("currency_id")
     if currency and str(currency).upper() != "CLP":
         return "error"
 
-    if status == "approved":
+    transactions = mp_order.get("transactions")
+    payments_list = transactions.get("payments") if isinstance(transactions, dict) else None
+    payment_ref = ""
+    if isinstance(payments_list, list) and payments_list:
+        first_payment = payments_list[0] if isinstance(payments_list[0], dict) else {}
+        reference = first_payment.get("reference")
+        if isinstance(reference, dict):
+            payment_ref = str(reference.get("id") or "")
+        payment_ref = payment_ref or str(first_payment.get("id") or "")
+
+    if status == "processed":
         if not order.is_paid:
             order.payment_status = Order.PaymentStatus.PAID
-            order.payment_reference = payment_id or "MERCADO-PAGO"
+            order.payment_reference = (payment_ref or order_id or "MERCADO-PAGO")[:80]
             order.save(update_fields=["payment_status", "payment_reference", "updated_at"])
         return "ok"
-    if status in {"rejected", "cancelled", "cancelled_by_user", "refunded", "charged_back"}:
+    if status == "failed":
         if not order.is_paid:
             order.payment_status = Order.PaymentStatus.FAILED
-            order.payment_reference = (payment_id or status.upper())[:80]
+            order.payment_reference = (payment_ref or status_detail or "PAGO-RECHAZADO")[:80]
+            order.save(update_fields=["payment_status", "payment_reference", "updated_at"])
+        return "rechazado"
+    if status == "canceled":
+        if not order.is_paid:
+            order.payment_status = Order.PaymentStatus.FAILED
+            order.payment_reference = (payment_ref or "PAGO-CANCELADO")[:80]
+            order.save(update_fields=["payment_status", "payment_reference", "updated_at"])
+        return "cancelado"
+    if status == "refunded":
+        if not order.is_paid:
+            order.payment_status = Order.PaymentStatus.FAILED
+            order.payment_reference = (payment_ref or "PAGO-REEMBOLSADO")[:80]
             order.save(update_fields=["payment_status", "payment_reference", "updated_at"])
         return "rechazado"
     return "pendiente"
 
 
 def mercado_pago_start(request, token):
-    """Crea la preferencia de Checkout Pro y redirige a Mercado Pago o al simulador."""
+    """Crea la order de Checkout Pro y redirige a Mercado Pago o al simulador."""
     order = get_object_or_404(Order.objects.prefetch_related("items"), token=token)
     if not order.is_mercado_pago or order.is_paid:
         return redirect("order_success", token=order.token)
@@ -382,25 +407,24 @@ def mercado_pago_start(request, token):
     return_url = _public_url(
         request, reverse("mercado_pago_return", kwargs={"token": order.token})
     )
-    notification_url = _public_url(request, reverse("mercado_pago_webhook"))
-    if not return_url.startswith("https://") or not notification_url.startswith("https://"):
+    if not return_url.startswith("https://"):
         return redirect(reverse("order_success", kwargs={"token": order.token}) + "?pago=config")
     try:
-        preference = payments.create_preference(order, return_url, notification_url)
-        checkout_url = payments.preference_url(preference)
+        mp_order = payments.create_checkout_order(order, return_url)
+        redirect_url = payments.checkout_url(mp_order)
     except payments.MercadoPagoError as exc:
         messages.error(request, str(exc))
         return redirect(reverse("order_success", kwargs={"token": order.token}) + "?pago=error")
 
-    order.payment_preference_id = str(preference.get("id") or "")[:120]
+    order.payment_order_id = str(mp_order.get("id") or "")[:120]
     order.payment_status = Order.PaymentStatus.PENDING
-    order.save(update_fields=["payment_preference_id", "payment_status", "updated_at"])
-    return redirect(checkout_url)
+    order.save(update_fields=["payment_order_id", "payment_status", "updated_at"])
+    return redirect(redirect_url)
 
 
 @csrf_exempt
 def mercado_pago_return(request, token):
-    """Retorno desde Mercado Pago: consulta el pago y actualiza el pedido."""
+    """Retorno desde Mercado Pago: consulta la order y actualiza el pedido."""
     order = get_object_or_404(Order.objects.prefetch_related("items"), token=token)
     if not order.is_mercado_pago:
         return redirect("order_success", token=order.token)
@@ -408,11 +432,11 @@ def mercado_pago_return(request, token):
     if order.is_paid:
         return redirect(success_url + "?pago=ok")
 
-    payment_id = request.GET.get("payment_id") or request.GET.get("collection_id")
+    order_id = request.GET.get("order_id") or order.payment_order_id
     status_param = (
         request.GET.get("status") or request.GET.get("collection_status") or ""
     ).lower()
-    if not payment_id:
+    if not order_id:
         if status_param in {"rejected", "failure"}:
             order.payment_status = Order.PaymentStatus.FAILED
             order.payment_reference = "PAGO-RECHAZADO"
@@ -426,10 +450,10 @@ def mercado_pago_return(request, token):
         return redirect(success_url + "?pago=pendiente")
 
     try:
-        payment = payments.get_payment(payment_id)
+        mp_order = payments.get_order(order_id)
     except payments.MercadoPagoError:
         return redirect(success_url + "?pago=error")
-    result = _apply_mercado_pago_payment(order, payment)
+    result = _apply_mercado_pago_order(order, mp_order)
     return redirect(success_url + f"?pago={result}")
 
 
@@ -450,16 +474,16 @@ def mercado_pago_webhook(request):
             topic = str(body.get("type") or body.get("topic") or topic or "").lower()
     if not data_id:
         return HttpResponse("OK")
-    if topic and topic not in {"payment", "payments"}:
+    if topic and topic not in {"order", "orders"}:
         return HttpResponse("OK")
     if not payments.verify_webhook_signature(request, str(data_id)):
         return HttpResponse("Firma inválida", status=403)
     try:
-        payment = payments.get_payment(data_id)
+        mp_order = payments.get_order(data_id)
     except payments.MercadoPagoError:
-        return HttpResponse("Error consultando el pago", status=500)
+        return HttpResponse("Error consultando la order", status=500)
 
-    external_reference = payment.get("external_reference")
+    external_reference = mp_order.get("external_reference")
     order = None
     if external_reference:
         try:
@@ -467,13 +491,10 @@ def mercado_pago_webhook(request):
         except (ValidationError, ValueError):
             order = None
     if order is None:
-        metadata = payment.get("metadata") if isinstance(payment.get("metadata"), dict) else {}
-        order_id = str(metadata.get("order_id") or "")
-        if order_id.isdigit():
-            order = Order.objects.filter(pk=int(order_id)).first()
+        order = Order.objects.filter(payment_order_id=str(data_id)).first()
     if order is None or not order.is_mercado_pago:
         return HttpResponse("OK")
-    _apply_mercado_pago_payment(order, payment)
+    _apply_mercado_pago_order(order, mp_order)
     return HttpResponse("OK")
 
 

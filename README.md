@@ -10,7 +10,7 @@ Aplicación web en Django para Monsterfood Chile: los clientes arman su pedido d
 - **Checkout** con nombre, teléfono, entrega/retiro, dirección, **ubicación en Google Maps** (pegar enlace o usar la ubicación actual del celular), método de pago (`Mercado Pago` o `Pago al recibir / en el local`), comentarios generales del pedido y notas por producto.
 - **Pago con Mercado Pago Checkout Pro**:
   - Si no hay credenciales configuradas, se activa un **simulador local** para probar el flujo completo sin cobrar.
-  - Con un Access Token, redirige al Checkout Pro de Mercado Pago y confirma el pago al volver y por webhook.
+  - Con un Access Token, crea una order con la **Orders API** de Mercado Pago, redirige al Checkout Pro y confirma el pago al volver y por webhook del evento **Order**.
   - Los pedidos con pago al recibir se cobran al entregar (`amount_to_collect_clp`).
 - **Confirmación y seguimiento** del pedido en tiempo real (`Pendiente → En preparación → Listo/En camino → Entregado`) y resumen para compartir por WhatsApp.
 - **Panel de cocina** (`/cocina/`, solo staff): pedidos activos e historial, avance de estados, cancelación, totales del día y enlace para compartir el menú.
@@ -72,7 +72,7 @@ Los datos se pueden cambiar con variables de entorno o en `config/settings.py`. 
 | `PUBLIC_BASE_URL` | Dirección pública del sitio para armar los enlaces que se comparten (ej. `https://monsterfood.cl`) | vacío (usa el host actual) |
 | `MERCADO_PAGO_ACCESS_TOKEN` | Access Token de tu aplicación de Mercado Pago (Checkout Pro) | vacío (modo demo) |
 | `MERCADO_PAGO_PUBLIC_KEY` | Public Key de Mercado Pago (opcional, informativa) | vacío |
-| `MERCADO_PAGO_ENV` | Referencial: `sandbox` o `production`. El checkout usa siempre `init_point`; Mercado Pago decide el modo según el Access Token | `sandbox` |
+| `MERCADO_PAGO_ENV` | Referencial: `sandbox` o `production`. La Orders API decide el modo según el Access Token configurado | `sandbox` |
 | `MERCADO_PAGO_WEBHOOK_SECRET` | Clave secreta del webhook de Mercado Pago (recomendada en producción) | vacío (no valida firma) |
 | `DJANGO_SECRET_KEY` | Clave secreta de Django | clave de desarrollo |
 | `DJANGO_DEBUG` | Modo depuración (`True`/`False`) | `True` |
@@ -81,10 +81,10 @@ Los datos se pueden cambiar con variables de entorno o en `config/settings.py`. 
 
 > **Importante:** reemplaza `BUSINESS_WHATSAPP` por el número real. Si se deja vacío, el botón de WhatsApp se oculta.
 
-### Mercado Pago: cómo obtener las credenciales (Checkout Pro)
+### Mercado Pago: cómo obtener las credenciales (Checkout Pro · Orders API)
 
 1. Inicia sesión en [Mercado Pago Developers](https://www.mercadopago.cl/developers/) y entra a **Tus aplicaciones**.
-2. Crea una aplicación (o abre una existente) y activa **Checkout Pro**.
+2. Crea una aplicación (o abre una existente) y activa **Checkout Pro**. En las etapas de integración elige la opción de **Orders API**.
 3. En **Credenciales** copia el **Access Token** (y la Public Key). Para probar sin cobrar usa las credenciales de **prueba**; para cobrar de verdad activa las credenciales de **producción**.
 4. Copia `.env.example` como `.env` y configura:
 
@@ -96,17 +96,17 @@ Los datos se pueden cambiar con variables de entorno o en `config/settings.py`. 
    PUBLIC_BASE_URL=https://monsterfood.cl
    ```
 
-5. En Mercado Pago > **Webhooks** (Notificaciones) agrega la URL pública `https://monsterfood.cl/pago/mercadopago/webhook/` y selecciona el evento **Pagos**. Copia la **firma secreta** a `MERCADO_PAGO_WEBHOOK_SECRET`.
+5. En Mercado Pago > **Webhooks** (Notificaciones) agrega la URL pública `https://monsterfood.cl/pago/mercadopago/webhook/` y selecciona el evento **Order (Mercado Pago)** (topic `order`). Copia la **firma secreta** a `MERCADO_PAGO_WEBHOOK_SECRET`.
 6. El sitio debe ser accesible públicamente por **HTTPS** para que Mercado Pago pueda volver al pedido y enviar el webhook. Con `PUBLIC_BASE_URL` configurado, las URLs de retorno y webhook usan ese dominio.
 7. Sin `MERCADO_PAGO_ACCESS_TOKEN`, el sitio usa un simulador local (modo demo) que no realiza cargos reales.
 
 #### Probar una compra de verdad en Chile (credenciales de prueba)
 
-Para que Mercado Pago acepte el pago de prueba, **todo debe ser de prueba**: la preferencia, la cuenta compradora y la tarjeta.
+Para que Mercado Pago acepte el pago de prueba, **todo debe ser de prueba**: la order, la cuenta compradora (si usas una) y la tarjeta.
 
 1. Usa el **Access Token de prueba** de tu aplicación (`APP_USR-...` que aparece en *Credenciales de prueba*).
-2. Crea o abre una **cuenta de prueba de comprador** en Mercado Pago Developers → *Cuentas de prueba* (no uses la cuenta vendedora de prueba ni tu cuenta real).
-3. Abre una ventana de **incógnito** nueva y **no inicies sesión con tu cuenta real** de Mercado Pago. Lo más simple es ir directo a la tienda, y en el checkout elegir **“Sin cuenta de Mercado Pago” → “Tarjeta”** y pagar con la tarjeta de prueba. También puedes iniciar sesión antes con la **cuenta de comprador de prueba** (si pide código, usa el de 6 dígitos de *Cuentas de prueba*).
+2. **No es obligatorio** crear una cuenta de prueba de comprador: la Orders API permite pagar como invitado sin iniciar sesión. Si prefieres usar una, créala en Mercado Pago Developers → *Cuentas de prueba* (no uses la cuenta vendedora de prueba ni tu cuenta real).
+3. Abre una ventana de **incógnito** nueva y **no inicies sesión con tu cuenta real** de Mercado Pago. Lo más simple es ir directo a la tienda, y en el checkout elegir **“Sin cuenta de Mercado Pago” → “Tarjeta”** y pagar con la tarjeta de prueba. Si decides usar la cuenta de comprador de prueba, inicia sesión con ella (si pide código, usa el de 6 dígitos de *Cuentas de prueba*).
 4. En el checkout usa una **tarjeta de prueba de Chile**:
 
    | Tarjeta | Número | CVV | Vencimiento |
@@ -118,11 +118,11 @@ Para que Mercado Pago acepte el pago de prueba, **todo debe ser de prueba**: la 
 
 5. Para un pago **aprobado**, el titular debe ser `APRO` y el documento `123456789` (sin puntos ni RUT). Para un pago **rechazado**, usa titular `OTHE` y documento `123456789`; para uno **pendiente**, usa `CONT`.
 
-Si mezclas una preferencia de prueba con una cuenta real (o tarjeta real), Mercado Pago muestra el error *“Una de las partes con la que intentas hacer el pago es de prueba”*. Ese error no es de la aplicación: revisa que los tres elementos sean de prueba.
+Si mezclas una order de prueba con una cuenta real (o tarjeta real), Mercado Pago muestra el error *“Una de las partes con la que intentas hacer el pago es de prueba”*. Ese error no es de la aplicación: revisa que los tres elementos sean de prueba.
 
 Si al llegar desde la tienda aparece directo la página **fatal** de Mercado Pago, lo más probable es que esa ventana tenga una sesión abierta de una cuenta real (o de la cuenta vendedora). Cierra todas las pestañas de Mercado Pago, abre un incógnito nuevo, entra directo a la tienda sin iniciar sesión y paga como invitado con la tarjeta de prueba.
 
-Cuando el pago de prueba quede **aprobado**, el panel de cocina (`/cocina/`) muestra el estado del pago junto al ID de pago (`payment_reference`). Ese ID numérico es el que puedes pegar en **Probar la integración** de Mercado Pago Developers cuando te pide un “Order ID de prueba” (no uses el ID de la preferencia). El ID también queda disponible en Mercado Pago → **Pagos de prueba**.
+Cuando el pago de prueba quede **aprobado**, el panel de cocina (`/cocina/`) muestra el estado del pago y el ID de pago de la transacción (`payment_reference`). El **Order ID** que pide **Probar la integración** en Mercado Pago Developers es el ID de la order, con formato `ORDTST...`: queda guardado en el pedido como `payment_order_id` y se ve en el admin de Django (campo “ID de order de Mercado Pago”). No uses el `payment_reference` ni un ID de preferencia para ese campo.
 
 Para cobrar de verdad, cambia a las credenciales de **producción** (`APP_USR-...`), configura `MERCADO_PAGO_ENV=production` y `MERCADO_PAGO_WEBHOOK_SECRET`, y no uses tarjetas de prueba.
 
@@ -159,8 +159,8 @@ El proyecto incluye `render.yaml` y `build.sh` listos para Render:
 1. Sube **el contenido de la carpeta `whatsapp_orders/`** a un repositorio de GitHub (no subas `.env`, `.venv`, `db.sqlite3`, `staticfiles/` ni carpetas temporales; están en `.gitignore`).
 2. En Render entra a **New → Blueprint**, conecta el repositorio y aplica el `render.yaml`. Render creará el servicio `monsterfood`, instalará dependencias, recolectará estáticos, aplicará migraciones, sincronizará la carta y creará el usuario staff si definiste `STAFF_USERNAME` y `STAFF_PASSWORD`.
 3. En **Environment** completa las variables que quedaron vacías: `MERCADO_PAGO_ACCESS_TOKEN`, `MERCADO_PAGO_PUBLIC_KEY`, `MERCADO_PAGO_WEBHOOK_SECRET`, `WHATSAPP_CLOUD_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `ORDER_ALERT_WHATSAPP`, `BUSINESS_WHATSAPP` y las credenciales `STAFF_*`. `DJANGO_SECRET_KEY` se genera solo.
-4. Cuando el servicio esté disponible, copia su URL (`https://…onrender.com`). En Mercado Pago → **Webhooks** agrega `https://TU-URL.onrender.com/pago/mercadopago/webhook/` para el evento **Pagos** y copia la firma secreta a `MERCADO_PAGO_WEBHOOK_SECRET`.
-5. Para pruebas usa las credenciales de prueba de Mercado Pago; para cobrar de verdad cambia a las credenciales de producción de tu cuenta. No uses `sandbox_init_point`: Mercado Pago lo retiró y provoca una página de error fatal en el checkout; la app siempre redirige con `init_point`.
+4. Cuando el servicio esté disponible, copia su URL (`https://…onrender.com`). En Mercado Pago → **Webhooks** agrega `https://TU-URL.onrender.com/pago/mercadopago/webhook/` para el evento **Order (Mercado Pago)** (topic `order`) y copia la firma secreta a `MERCADO_PAGO_WEBHOOK_SECRET`.
+5. Para pruebas usa las credenciales de prueba de Mercado Pago; para cobrar de verdad cambia a las credenciales de producción de tu cuenta. La aplicación usa la **Orders API** y redirige con el `checkout_url` que entrega Mercado Pago (ya no se usa `sandbox_init_point`).
 
 > **Nota sobre Render gratis:** el servicio duerme por inactividad (la primera carga puede tardar unos segundos) y el disco de SQLite es efímero: los pedidos creados se pierden al reiniciar o redesplegar. Para producción real usa una base de datos persistente o un disco de Render.
 
